@@ -507,7 +507,59 @@
         .view-recipes .summary,
         .view-recipes .progress,
         .view-recipes .list,
-        .view-recipes .add-cat { display: none; }
+        .view-recipes .add-cat,
+        .view-recipes .planned { display: none; }
+
+        /* Dania dodane do zakupów */
+        .planned { margin: 18px 0 0; }
+        .planned-label {
+            margin: 0 2px 8px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--faint);
+        }
+        .planned-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+        .pd {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            min-height: 40px;
+            padding: 4px 4px 4px 14px;
+            border-radius: 20px;
+            background: var(--surface);
+            border: 1px solid var(--line);
+            max-width: 100%;
+        }
+        .pd-name { font-weight: 600; font-size: 0.92rem; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .pd-info { font-size: 0.78rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+        .pd-info.done { color: var(--muted); }
+        .pd.is-done .pd-name { color: var(--muted); }
+        .pd-x {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: var(--faint);
+            flex-shrink: 0;
+        }
+        .pd-x svg { width: 14px; height: 14px; }
+        .pd-x:active { background: var(--surface-2); color: var(--text); }
+        @media (hover: hover) { .pd-x:hover { background: var(--surface-2); color: var(--text); } }
+        .recipe-badge {
+            align-self: flex-start;
+            margin-top: -4px;
+            font-size: 0.72rem;
+            font-weight: 800;
+            letter-spacing: 0.06em;
+            text-transform: uppercase;
+            color: var(--accent);
+            background: var(--accent-soft);
+            padding: 3px 9px;
+            border-radius: 10px;
+        }
 
         .section-head {
             display: flex;
@@ -720,6 +772,7 @@
 
     <div class="summary" id="summary"></div>
     <div class="progress" id="progress" hidden><i id="progressBar"></i></div>
+    <div class="planned" id="planned" hidden></div>
 
     <!-- Przepisy (zwijane) -->
     <section class="recipes" id="recipesSection">
@@ -785,7 +838,7 @@
     </button>
     <button type="button" class="sheet-item danger" onclick="closeMenu(); startNewShopping();">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6"/></svg>
-        <span>Nowe zakupy<small>Skreśla wszystko, co jest teraz do kupienia</small></span>
+        <span>Nowe zakupy<small>Skreśla wszystko i czyści listę dań</small></span>
     </button>
     <button type="button" class="btn btn-ghost sheet-cancel" onclick="closeMenu()">Zamknij</button>
 </div>
@@ -1033,6 +1086,7 @@ let tempRecipeIngredients = [];
 let pendingGlobalItemName = "";
 let pendingNewIngredientName = "";
 let editingRecipeName = null; // Śledzi, który przepis jest aktualnie edytowany
+let plannedDishes = []; // Dania dodane do zakupów: [{ name }] — zapisywane w chmurze, wspólne dla wszystkich
 const expandedCompleted = new Set(); // Kategorie z rozwiniętymi skreślonymi (tylko na tym urządzeniu)
 
 // Kolory kategorii (wg kolejności kategorii, takie same na każdym urządzeniu)
@@ -1147,6 +1201,7 @@ async function syncWithCloud(showAlert = false) {
             if (resData.record.shopping) {
                 shoppingData = resData.record.shopping;
                 recipesData = resData.record.recipes || initialRecipes;
+                plannedDishes = Array.isArray(resData.record.planned) ? resData.record.planned : [];
             } else {
                 shoppingData = resData.record;
                 recipesData = initialRecipes;
@@ -1174,7 +1229,7 @@ async function saveToCloud() {
                 'Content-Type': 'application/json',
                 'X-Master-Key': API_KEY
             },
-            body: JSON.stringify({ shopping: shoppingData, recipes: recipesData })
+            body: JSON.stringify({ shopping: shoppingData, recipes: recipesData, planned: plannedDishes })
         });
         updateStatus("Zsynchronizowano z chmurą", "sync");
     } catch (e) {
@@ -1188,6 +1243,7 @@ function loadLocalFallback() {
 
     shoppingData = savedShopping ? JSON.parse(savedShopping) : JSON.parse(JSON.stringify(initialData));
     recipesData = savedRecipes ? JSON.parse(savedRecipes) : JSON.parse(JSON.stringify(initialRecipes));
+    plannedDishes = JSON.parse(localStorage.getItem('app_planned_dishes') || '[]');
 
     render();
     if (!isConfigured()) {
@@ -1198,6 +1254,7 @@ function loadLocalFallback() {
 function saveLocal() {
     localStorage.setItem('app_shopping_data_v22', JSON.stringify(shoppingData));
     localStorage.setItem('app_recipes_data_v22', JSON.stringify(recipesData));
+    localStorage.setItem('app_planned_dishes', JSON.stringify(plannedDishes));
 }
 
 // ===== Dymek z potwierdzeniem (opcjonalnie z przyciskiem, np. "Cofnij") =====
@@ -1568,6 +1625,7 @@ function saveNewRecipe() {
 
     if (editingRecipeName && editingRecipeName !== recipeName) {
         delete recipesData[editingRecipeName];
+        plannedDishes.forEach(d => { if (d.name === editingRecipeName) d.name = recipeName; });
     }
 
     recipesData[recipeName] = [...tempRecipeIngredients];
@@ -1584,6 +1642,7 @@ function deleteRecipe(recipeName) {
             cancelEditRecipe();
         }
         delete recipesData[recipeName];
+        plannedDishes = plannedDishes.filter(d => d.name !== recipeName);
         saveToCloud();
         render();
     }
@@ -1607,9 +1666,56 @@ function addToShopping(recipeName) {
         }
     });
 
+    if (!plannedDishes.some(d => d.name === recipeName)) plannedDishes.push({ name: recipeName });
+
     saveToCloud();
     render();
     showToast(added ? `✓ ${recipeName}: ${added} skł. na liście` : `${recipeName}: wszystko już jest na liście`);
+}
+
+// Ile składników dania jest jeszcze do kupienia
+function dishStatus(name) {
+    const ings = recipesData[name] || [];
+    let left = 0;
+    ings.forEach(ing => {
+        const item = (shoppingData[ing.category] || []).find(i => (typeof i === 'string' ? i : i.name).toLowerCase() === ing.name.toLowerCase());
+        if (item && item.completed === false) left++;
+    });
+    return { left, total: ings.length };
+}
+
+function removePlannedDish(name) {
+    const idx = plannedDishes.findIndex(d => d.name === name);
+    if (idx === -1) return;
+    const [removed] = plannedDishes.splice(idx, 1);
+    saveToCloud();
+    render();
+    showToast(`Usunięto z dań: ${name}`, 'Cofnij', () => {
+        if (!plannedDishes.some(d => d.name === removed.name)) plannedDishes.splice(idx, 0, removed);
+        saveToCloud();
+        render();
+    });
+}
+
+function renderPlanned() {
+    const box = document.getElementById('planned');
+    if (!plannedDishes.length) {
+        box.hidden = true;
+        box.innerHTML = '';
+        return;
+    }
+    box.hidden = false;
+    box.innerHTML = `
+        <div class="planned-label">Dania na liście</div>
+        <div class="planned-chips">${plannedDishes.map(d => {
+            const { left, total } = dishStatus(d.name);
+            const done = total > 0 && left === 0;
+            const info = !recipesData[d.name] ? '' : done ? '<span class="pd-info done">✓ wszystko</span>' : `<span class="pd-info">${left} do kupienia</span>`;
+            return `<span class="pd ${done ? 'is-done' : ''}">
+                <span class="pd-name">${escapeHtml(d.name)}</span>${info}
+                <button type="button" class="pd-x" title="Usuń z dań" aria-label="Usuń ${escapeHtml(d.name)} z dań" onclick="removePlannedDish('${jsArg(d.name)}')">${ICON_X}</button>
+            </span>`;
+        }).join('')}</div>`;
 }
 
 // ===== Lista zakupów =====
@@ -1618,11 +1724,12 @@ function startNewShopping() {
     const msg = remaining
         ? `Nowe zakupy: skreślić wszystkie ${remaining} artykuły z listy „do kupienia”?\n\nPotem dodajesz to, czego potrzebujesz, przez wyszukiwarkę.`
         : 'Lista „do kupienia” jest już pusta.';
-    if (!remaining) { alert(msg); return; }
-    if (confirm(msg)) {
+    if (!remaining && !plannedDishes.length) { alert(msg); return; }
+    if (confirm(remaining ? msg : 'Nowe zakupy: wyczyścić listę dań?')) {
         Object.keys(shoppingData).forEach(cat => {
             shoppingData[cat] = normalizeItems(cat).map(i => ({ name: i.name, completed: true }));
         });
+        plannedDishes = [];
         sessionDone.clear();
         saveToCloud();
         render();
@@ -1808,6 +1915,7 @@ function render() {
     document.getElementById('categoriesGrid').innerHTML = activeHtml + label + emptyHtml;
 
     renderSummary(totalRemaining);
+    renderPlanned();
 }
 
 function renderSummary(remaining) {
@@ -1853,6 +1961,7 @@ function renderRecipes() {
                     <button type="button" class="tool" title="Edytuj przepis" aria-label="Edytuj przepis" onclick="editRecipe('${r}')">${ICON_EDIT}</button>
                     <button type="button" class="tool del" title="Usuń przepis" aria-label="Usuń przepis" onclick="deleteRecipe('${r}')">${ICON_X}</button>
                 </div>
+                ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
                 <div class="chips">${chips}</div>
                 <button type="button" class="btn btn-soft" onclick="addToShopping('${r}')">+ Dodaj do zakupów</button>
             </article>`;
