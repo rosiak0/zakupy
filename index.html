@@ -249,6 +249,8 @@
         .sg-cat::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); flex-shrink: 0; }
         .sg-state { font-size: 0.72rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
         .sg-new { color: var(--accent); font-weight: 600; }
+        .sg-head { padding: 8px 10px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint); }
+        .sg-count { font-size: 0.75rem; font-weight: 700; color: var(--faint); }
         .sg-new svg { width: 18px; height: 18px; }
 
         /* Wybór kategorii dla nowego produktu */
@@ -729,7 +731,13 @@
         @media (hover: hover) { .recipe:hover { background: #18181c; } }
         .recipe-open { text-align: left; font: inherit; color: inherit; padding: 0; }
         .recipe-meta { display: flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 0.82rem; color: var(--muted); }
+        .recipe-meta { flex-wrap: wrap; gap: 4px 14px; }
+        .recipe-meta > span { display: inline-flex; align-items: center; gap: 6px; }
         .recipe-meta svg { width: 14px; height: 14px; }
+        .recipe-sort { display: flex; align-items: center; gap: 4px; margin: -6px 0 14px; font-size: 0.8rem; color: var(--faint); }
+        .recipe-sort span { margin-right: 4px; }
+        .recipe-sort button { padding: 6px 9px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+        .recipe-sort button.active { color: var(--accent); background: var(--accent-soft); }
         html.sheet-open, html.sheet-open body { overflow: hidden; }
         .recipe-sheet {
             display: flex;
@@ -956,6 +964,7 @@
         </div>
 
         <div class="recipe-filters" id="recipeFilters" role="tablist" aria-label="Kategorie przepisów"></div>
+        <div class="recipe-sort" id="recipeSort"></div>
         <div id="recipesGrid"></div>
 
         <div class="recipe-form">
@@ -1315,6 +1324,7 @@ const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko',
 const RECIPE_OTHER = 'Inne';
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
+let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | popular | longago
 function recipeCategoryOf(name) {
     const c = recipeMeta[name] && recipeMeta[name].category;
     return RECIPE_CATEGORIES.includes(c) ? c : RECIPE_OTHER;
@@ -1564,7 +1574,7 @@ let suggestActive = -1;
 function allItems() {
     const out = [];
     Object.keys(shoppingData).forEach(cat => {
-        normalizeItems(cat).forEach(item => out.push({ cat, name: item.name, completed: item.completed, qty: item.qty, folded: foldText(item.name) }));
+        normalizeItems(cat).forEach(item => out.push({ cat, name: item.name, completed: item.completed, qty: item.qty, bought: item.bought || 0, folded: foldText(item.name) }));
     });
     return out;
 }
@@ -1590,9 +1600,26 @@ function renderSuggestions() {
     suggestActive = -1;
 
     if (!q) {
-        suggestions = [];
-        list.classList.remove('visible');
-        input.setAttribute('aria-expanded', 'false');
+        // Puste pole: najczęściej kupowane artykuły, których nie ma teraz na liście
+        const freq = document.activeElement === input
+            ? allItems().filter(i => i.completed && i.bought > 0)
+                .sort((a, b) => b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }))
+                .slice(0, 8)
+            : [];
+        suggestions = freq.map(i => ({ type: 'item', ...i }));
+        if (!suggestions.length) {
+            list.classList.remove('visible');
+            input.setAttribute('aria-expanded', 'false');
+            return;
+        }
+        list.innerHTML = '<li class="sg-head" aria-hidden="true">Często kupowane</li>' + suggestions.map((s, idx) => `
+            <li class="sg" role="option" data-idx="${idx}">
+                <span class="sg-name">${escapeHtml(s.name)}</span>
+                <span class="sg-count">${s.bought}×</span>
+                <span class="sg-cat" style="--c:${categoryColor(s.cat)}">${escapeHtml(shortCategory(s.cat))}</span>
+            </li>`).join('');
+        list.classList.add('visible');
+        input.setAttribute('aria-expanded', 'true');
         return;
     }
 
@@ -1601,6 +1628,7 @@ function renderSuggestions() {
         const ap = a.folded.startsWith(q) ? 0 : 1;
         const bp = b.folded.startsWith(q) ? 0 : 1;
         if (ap !== bp) return ap - bp;
+        if (a.bought !== b.bought) return b.bought - a.bought;
         return a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' });
     });
     suggestions = items.slice(0, 8).map(i => ({ type: 'item', ...i }));
@@ -1646,9 +1674,11 @@ function pickSuggestion(idx) {
     }
     putItemOnList(s.cat, s.name);
     const input = document.getElementById('globalSearchInput');
+    const fromFrequent = !input.value.trim();
     input.value = '';
-    hideSuggestions();
     cancelGlobalItem();
+    // Z listy „Często kupowane” można dodać kilka rzeczy pod rząd
+    if (fromFrequent) renderSuggestions(); else hideSuggestions();
 }
 
 // Ustawia artykuł jako "do kupienia" (lub dodaje go, jeśli nie istnieje w kategorii)
@@ -2003,7 +2033,13 @@ function addToShopping(recipeName) {
         added++;
     });
 
-    if (!plannedDishes.some(d => d.name === recipeName)) plannedDishes.push({ name: recipeName });
+    if (!plannedDishes.some(d => d.name === recipeName)) {
+        plannedDishes.push({ name: recipeName });
+        // Statystyka: liczymy raz na zakupy (ponowne dodanie tego samego dania to tylko większa porcja)
+        const m = recipeMeta[recipeName] = recipeMeta[recipeName] || {};
+        m.added = (m.added || 0) + 1;
+        m.lastAdded = new Date().toISOString().slice(0, 10);
+    }
 
     saveToCloud();
     render();
@@ -2080,6 +2116,12 @@ function scheduleRender(ms) {
     renderTimer = setTimeout(render, ms);
 }
 
+// Ile razy artykuł został kupiony (skreślony w sklepie) — do podpowiedzi „Często kupowane”
+function bumpBought(item, d) {
+    const n = (item.bought || 0) + d;
+    if (n > 0) item.bought = n; else delete item.bought;
+}
+
 function toggleItem(category, index, el) {
     const items = normalizeItems(category);
     const item = items[index];
@@ -2088,6 +2130,7 @@ function toggleItem(category, index, el) {
     saveToCloud();
 
     if (item.completed) {
+        bumpBought(item, 1);
         sessionDone.add(itemKey(category, item.name));
         saveSession();
         const row = el && el.closest('.item');
@@ -2100,6 +2143,8 @@ function toggleItem(category, index, el) {
         const name = item.name;
         showToast(`Skreślono: ${name}`, 'Cofnij', () => undoCross(category, name));
     } else {
+        // Odznaczenie tuż po skreśleniu = pomyłka, więc nie liczymy zakupu
+        if (sessionDone.has(itemKey(category, item.name))) bumpBought(item, -1);
         sessionDone.delete(itemKey(category, item.name));
         render();
         flashItem(category, item.name);
@@ -2119,6 +2164,7 @@ function changeQty(category, index, delta) {
 function undoCross(category, name) {
     const item = normalizeItems(category).find(i => i.name === name);
     if (!item) return;
+    if (item.completed && sessionDone.has(itemKey(category, name))) bumpBought(item, -1);
     item.completed = false;
     sessionDone.delete(itemKey(category, name));
     saveToCloud();
@@ -2358,6 +2404,7 @@ function renderSummary(remaining) {
 const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
 const ICON_PEOPLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>';
 let openRecipeName = null;
+const ICON_CART = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6"/></svg>';
 
 function fmtTime(min) {
     if (!min) return '';
@@ -2374,6 +2421,40 @@ function fmtServings(n) {
 function recipeMetaLine(name) {
     const m = recipeMeta[name] || {};
     return [fmtTime(m.time), fmtServings(m.servings)].filter(Boolean).join(' · ');
+}
+function fmtAgo(isoDate) {
+    if (!isoDate) return '';
+    const days = Math.round((new Date(new Date().toISOString().slice(0, 10)) - new Date(isoDate)) / 86400000);
+    if (days <= 0) return 'dziś';
+    if (days === 1) return 'wczoraj';
+    if (days < 14) return `${days} dni temu`;
+    if (days < 63) return `${Math.round(days / 7)} tyg. temu`;
+    if (days < 365) return `${Math.round(days / 30.4)} mies. temu`;
+    return 'ponad rok temu';
+}
+function recipeStatsLine(name) {
+    const m = recipeMeta[name] || {};
+    if (!m.added) return '';
+    return `${m.added}× · ${fmtAgo(m.lastAdded)}`;
+}
+function setRecipeSort(v) {
+    recipeSort = v;
+    localStorage.setItem('app_recipe_sort', v);
+    renderRecipes();
+}
+function sortRecipeNames(names) {
+    const az = (a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' });
+    const meta = n => recipeMeta[n] || {};
+    if (recipeSort === 'popular') return names.sort((a, b) => (meta(b).added || 0) - (meta(a).added || 0) || az(a, b));
+    if (recipeSort === 'longago') {
+        // Najdawniej dodane najpierw; nigdy niedodane na końcu
+        return names.sort((a, b) => {
+            const la = meta(a).lastAdded, lb = meta(b).lastAdded;
+            if (!la !== !lb) return la ? -1 : 1;
+            return (la || '').localeCompare(lb || '') || az(a, b);
+        });
+    }
+    return names.sort(az);
 }
 
 function fillRecipeDetailsForm(m) {
@@ -2424,6 +2505,7 @@ function openRecipe(name) {
     const meta = [
         m.time ? `<span>${ICON_CLOCK}${fmtTime(m.time)}</span>` : '',
         m.servings ? `<span>${ICON_PEOPLE}${fmtServings(m.servings)}</span>` : '',
+        m.added ? `<span>${ICON_CART}dodano ${m.added}× · ostatnio ${fmtAgo(m.lastAdded)}</span>` : '',
         plannedDishes.some(d => d.name === name) ? '<span class="recipe-badge">na liście</span>' : ''
     ].join('');
     const steps = (m.steps || []).length
@@ -2478,7 +2560,7 @@ function recipeCardHtml(rName) {
                 <button type="button" class="tool" title="Edytuj przepis" aria-label="Edytuj przepis" onclick="event.stopPropagation(); editRecipe('${r}')">${ICON_EDIT}</button>
                 <button type="button" class="tool del" title="Usuń przepis" aria-label="Usuń przepis" onclick="event.stopPropagation(); deleteRecipe('${r}')">${ICON_X}</button>
             </div>
-            ${recipeMetaLine(rName) ? `<div class="recipe-meta">${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</div>` : ''}
+            ${recipeMetaLine(rName) || recipeStatsLine(rName) ? `<div class="recipe-meta">${recipeMetaLine(rName) ? `<span>${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</span>` : ''}${recipeStatsLine(rName) ? `<span class="recipe-stat" title="Ile razy dodano do zakupów · kiedy ostatnio">${ICON_CART}${escapeHtml(recipeStatsLine(rName))}</span>` : ''}</div>` : ''}
             ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
             <div class="chips">${chips}</div>
             <button type="button" class="btn btn-soft" onclick="event.stopPropagation(); addToShopping('${r}')">+ Dodaj do zakupów</button>
@@ -2494,13 +2576,17 @@ function renderRecipes() {
         sel.value = DEFAULT_RECIPE_CATEGORY;
     }
 
-    const names = Object.keys(recipesData).sort((a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' }));
+    const names = sortRecipeNames(Object.keys(recipesData));
     const groups = [...RECIPE_CATEGORIES, RECIPE_OTHER].map(cat => ({ cat, names: names.filter(n => recipeCategoryOf(n) === cat) }));
     if (recipeFilter !== 'all' && !groups.some(g => g.cat === recipeFilter && g.names.length) && !RECIPE_CATEGORIES.includes(recipeFilter)) recipeFilter = 'all';
 
     const chip = (key, label, count) => `<button type="button" role="tab" aria-selected="${recipeFilter === key}" class="rf ${recipeFilter === key ? 'active' : ''} ${count ? '' : 'empty'}" onclick="setRecipeFilter('${jsArg(key)}')">${escapeHtml(label)}<span>${count}</span></button>`;
     filters.innerHTML = chip('all', 'Wszystkie', names.length) +
         groups.filter(g => RECIPE_CATEGORIES.includes(g.cat) || g.names.length).map(g => chip(g.cat, g.cat, g.names.length)).join('');
+
+    const sorts = [['az', 'A–Z'], ['popular', 'Najczęściej'], ['longago', 'Dawno nie było']];
+    document.getElementById('recipeSort').innerHTML = '<span>Sortuj:</span>' + sorts.map(([k, l]) =>
+        `<button type="button" class="${recipeSort === k ? 'active' : ''}" aria-pressed="${recipeSort === k}" onclick="setRecipeSort('${k}')">${l}</button>`).join('');
 
     if (names.length === 0) {
         grid.innerHTML = '<div class="muted-note">Brak zapisanych przepisów.</div>';
