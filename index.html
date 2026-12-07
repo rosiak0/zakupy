@@ -680,6 +680,113 @@
         .recipe-form .prompt { margin-top: 0; background: var(--bg); }
         .temp-list { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 
+        /* Kategorie przepisów */
+        .recipe-filters {
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            margin: 0 -2px 16px;
+            padding: 0 2px 2px;
+            scrollbar-width: none;
+        }
+        .recipe-filters::-webkit-scrollbar { display: none; }
+        .rf {
+            flex-shrink: 0;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            min-height: 38px;
+            padding: 0 14px;
+            border-radius: 19px;
+            background: var(--surface);
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.88rem;
+            white-space: nowrap;
+        }
+        .rf span { font-size: 0.75rem; color: var(--faint); font-weight: 700; }
+        .rf.empty { color: var(--faint); }
+        .rf.active { background: var(--accent-soft); color: var(--accent); }
+        .rf.active span { color: var(--accent); }
+        @media (hover: hover) { .rf:not(.active):hover { background: var(--surface-2); color: var(--text); } }
+        .recipe-group {
+            margin: 22px 2px 10px;
+            font-size: 0.76rem;
+            font-weight: 800;
+            letter-spacing: 0.09em;
+            text-transform: uppercase;
+            color: var(--muted);
+        }
+        .recipe-group:first-child { margin-top: 0; }
+        .recipe-group span { color: var(--faint); margin-left: 4px; }
+        .recipe-empty { padding: 8px 2px 4px; }
+        .recipe-cat-select { flex: 1 1 180px; min-width: 0; }
+        .prompt-price { flex: 1 1 100%; }
+        .prompt-price .field { width: 100%; }
+
+        /* Karta przepisu */
+        .recipe { cursor: pointer; transition: background 0.15s; }
+        @media (hover: hover) { .recipe:hover { background: #18181c; } }
+        .recipe-open { text-align: left; font: inherit; color: inherit; padding: 0; }
+        .recipe-meta { display: flex; align-items: center; gap: 6px; margin-top: -6px; font-size: 0.82rem; color: var(--muted); }
+        .recipe-meta svg { width: 14px; height: 14px; }
+        html.sheet-open, html.sheet-open body { overflow: hidden; }
+        .recipe-sheet {
+            display: flex;
+            flex-direction: column;
+            max-height: 92vh;
+            max-height: 92dvh;
+            padding-left: 0;
+            padding-right: 0;
+        }
+        .rs-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); }
+        .rs-body { overflow-y: auto; overscroll-behavior: contain; padding: 4px 20px 16px; }
+        .rs-cat { font-size: 0.74rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--accent); }
+        .rs-title { margin: 6px 40px 0 0; font-size: 1.45rem; line-height: 1.2; letter-spacing: -0.02em; }
+        .rs-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 12px; color: var(--muted); font-size: 0.9rem; }
+        .rs-meta > span { display: inline-flex; align-items: center; gap: 6px; }
+        .rs-meta svg { width: 17px; height: 17px; }
+        .rs-meta .recipe-badge { margin: 0; }
+        .rs-h { margin: 22px 0 8px; font-size: 0.76rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+        .rs-ings { list-style: none; margin: 0; padding: 0; }
+        .rs-ings li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); }
+        .rs-ings li:last-child { border-bottom: 0; }
+        .rs-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex-shrink: 0; transform: translateY(-2px); }
+        .rs-ing { flex: 1; min-width: 0; }
+        .rs-ing small { margin-left: 8px; font-size: 0.72rem; font-weight: 700; color: var(--accent); }
+        .rs-amt { color: var(--muted); font-size: 0.88rem; text-align: right; max-width: 48%; }
+        .rs-extras { margin: 10px 0 0; font-size: 0.88rem; color: var(--muted); }
+        .rs-extras b { color: var(--text); font-weight: 700; }
+        .rs-steps { list-style: none; counter-reset: step; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+        .rs-steps li { counter-increment: step; position: relative; padding-left: 38px; line-height: 1.5; font-size: 0.95rem; }
+        .rs-steps li::before {
+            content: counter(step);
+            position: absolute;
+            left: 0;
+            top: -1px;
+            width: 26px;
+            height: 26px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            background: var(--accent-soft);
+            color: var(--accent);
+            font-size: 0.8rem;
+            font-weight: 800;
+        }
+        .rs-tip { margin-top: 20px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
+        .rs-tip b { display: block; margin-bottom: 3px; color: var(--text); font-size: 0.8rem; }
+        .rs-actions { display: flex; gap: 8px; padding: 12px 20px 0; border-top: 1px solid var(--line); }
+        @media (min-width: 760px) {
+            .recipe-sheet { width: min(100% - 40px, 620px); max-height: 86vh; padding-bottom: 18px; }
+            .recipe-sheet .sheet-grip { visibility: hidden; }
+        }
+        .small-field { flex: 1 1 120px; }
+        .form-label .field { flex: none; font-weight: 500; font-size: 1rem; color: var(--text); }
+        .form-label .form-hint-inline { margin-top: -4px; }
+        .form-hint-inline { font-weight: 500; color: var(--faint); }
+        textarea.field { padding: 12px; line-height: 1.45; resize: vertical; font: inherit; color: inherit; }
+
         /* ===== Menu "Więcej" ===== */
         .sheet-backdrop {
             position: fixed;
@@ -828,6 +935,7 @@
             <p id="globalItemPromptLabel">Nowy produkt. Wybierz kategorię:</p>
             <div class="prompt-controls">
                 <select id="globalItemCategorySelect"></select>
+                <span class="price-field prompt-price"><input type="text" id="globalItemPrice" class="field" inputmode="decimal" placeholder="Cena (opcjonalnie)" autocomplete="off"><span>zł</span></span>
                 <button type="button" onclick="confirmGlobalItem()" class="btn btn-accent btn-grow">Dodaj</button>
                 <button type="button" onclick="cancelGlobalItem()" class="btn btn-ghost">Anuluj</button>
             </div>
@@ -847,12 +955,14 @@
             </button>
         </div>
 
-        <div class="recipes-grid" id="recipesGrid"></div>
+        <div class="recipe-filters" id="recipeFilters" role="tablist" aria-label="Kategorie przepisów"></div>
+        <div id="recipesGrid"></div>
 
         <div class="recipe-form">
             <h3 id="recipeFormHeader">Nowy przepis</h3>
             <div class="form-row">
                 <input type="text" id="newRecipeName" class="field" placeholder="Nazwa dania, np. Spaghetti Carbonara">
+                <select id="newRecipeCategory" class="recipe-cat-select" aria-label="Kategoria przepisu"></select>
             </div>
             <div class="form-row">
                 <input type="text" id="recipeIngredientInput" class="field" list="globalIngredientsList" placeholder="Składnik…" onkeydown="if(event.key==='Enter'){event.preventDefault(); handleAddRecipeIngredient();}">
@@ -864,12 +974,31 @@
                 <p id="newItemPromptLabel">Nowy produkt. Wybierz kategorię:</p>
                 <div class="prompt-controls">
                     <select id="newItemCategorySelect"></select>
+                    <span class="price-field prompt-price"><input type="text" id="newItemPrice" class="field" inputmode="decimal" placeholder="Cena (opcjonalnie)" autocomplete="off"><span>zł</span></span>
                     <button type="button" onclick="confirmNewIngredientCategory()" class="btn btn-accent btn-grow">Potwierdź</button>
                     <button type="button" onclick="cancelNewIngredientCategory()" class="btn btn-ghost">Anuluj</button>
                 </div>
             </div>
 
             <ul class="temp-list" id="tempIngredientsList"></ul>
+
+            <div class="form-row">
+                <label class="form-label small-field">Czas (min)
+                    <input type="number" id="newRecipeTime" class="field" inputmode="numeric" min="1" placeholder="np. 30">
+                </label>
+                <label class="form-label small-field">Porcje
+                    <input type="number" id="newRecipeServings" class="field" inputmode="numeric" min="1" placeholder="np. 5">
+                </label>
+            </div>
+            <label class="form-label">Sposób przygotowania <span class="form-hint-inline">każdy krok w nowej linii</span>
+                <textarea id="newRecipeSteps" class="field" rows="5" placeholder="Ugotuj makaron…&#10;Podsmaż mięso…"></textarea>
+            </label>
+            <label class="form-label">Z domu (przyprawy, dodatki)
+                <input type="text" id="newRecipeExtras" class="field" placeholder="np. sól, pieprz, olej" autocomplete="off">
+            </label>
+            <label class="form-label">Wskazówka
+                <textarea id="newRecipeTip" class="field" rows="2" placeholder="Opcjonalnie"></textarea>
+            </label>
 
             <div class="form-row">
                 <button type="button" onclick="saveNewRecipe()" id="saveRecipeBtn" class="btn btn-accent btn-grow">Zapisz przepis</button>
@@ -926,6 +1055,15 @@
             <button type="button" class="btn btn-ghost" onclick="closeItemSheet()">Anuluj</button>
         </div>
     </form>
+</div>
+
+<!-- Karta przepisu -->
+<div class="sheet-backdrop" id="recipeBackdrop" onclick="closeRecipe()"></div>
+<div class="sheet recipe-sheet" id="recipeSheet" role="dialog" aria-modal="true" aria-label="Przepis">
+    <div class="sheet-grip"></div>
+    <button type="button" class="tool rs-close" id="recipeSheetClose" aria-label="Zamknij" onclick="closeRecipe()"></button>
+    <div class="rs-body" id="recipeSheetBody"></div>
+    <div class="rs-actions" id="recipeSheetActions"></div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1172,6 +1310,15 @@ let pendingGlobalItemName = "";
 let pendingNewIngredientName = "";
 let editingRecipeName = null; // Śledzi, który przepis jest aktualnie edytowany
 let plannedDishes = []; // Dania dodane do zakupów: [{ name }] — zapisywane w chmurze, wspólne dla wszystkich
+let recipeMeta = {};    // Dodatkowe dane przepisów: { [nazwa]: { category } } — w chmurze
+const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko', 'Przekąski i kolacje'];
+const RECIPE_OTHER = 'Inne';
+const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
+let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
+function recipeCategoryOf(name) {
+    const c = recipeMeta[name] && recipeMeta[name].category;
+    return RECIPE_CATEGORIES.includes(c) ? c : RECIPE_OTHER;
+}
 const expandedCompleted = new Set(); // Kategorie z rozwiniętymi skreślonymi (tylko na tym urządzeniu)
 
 // Kolory kategorii (wg kolejności kategorii, takie same na każdym urządzeniu)
@@ -1278,7 +1425,7 @@ function closeMenu() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); }
+    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); closeRecipe(); }
 });
 
 function openAddCategory() {
@@ -1315,6 +1462,7 @@ async function syncWithCloud(showAlert = false) {
                 shoppingData = resData.record.shopping;
                 recipesData = resData.record.recipes || initialRecipes;
                 plannedDishes = Array.isArray(resData.record.planned) ? resData.record.planned : [];
+                recipeMeta = resData.record.recipeMeta && typeof resData.record.recipeMeta === 'object' ? resData.record.recipeMeta : {};
             } else {
                 shoppingData = resData.record;
                 recipesData = initialRecipes;
@@ -1342,7 +1490,7 @@ async function saveToCloud() {
                 'Content-Type': 'application/json',
                 'X-Master-Key': API_KEY
             },
-            body: JSON.stringify({ shopping: shoppingData, recipes: recipesData, planned: plannedDishes })
+            body: JSON.stringify({ shopping: shoppingData, recipes: recipesData, planned: plannedDishes, recipeMeta })
         });
         updateStatus("Zsynchronizowano z chmurą", "sync");
     } catch (e) {
@@ -1357,6 +1505,7 @@ function loadLocalFallback() {
     shoppingData = savedShopping ? JSON.parse(savedShopping) : JSON.parse(JSON.stringify(initialData));
     recipesData = savedRecipes ? JSON.parse(savedRecipes) : JSON.parse(JSON.stringify(initialRecipes));
     plannedDishes = JSON.parse(localStorage.getItem('app_planned_dishes') || '[]');
+    recipeMeta = JSON.parse(localStorage.getItem('app_recipe_meta') || '{}');
 
     render();
     if (!isConfigured()) {
@@ -1368,6 +1517,7 @@ function saveLocal() {
     localStorage.setItem('app_shopping_data_v22', JSON.stringify(shoppingData));
     localStorage.setItem('app_recipes_data_v22', JSON.stringify(recipesData));
     localStorage.setItem('app_planned_dishes', JSON.stringify(plannedDishes));
+    localStorage.setItem('app_recipe_meta', JSON.stringify(recipeMeta));
 }
 
 // ===== Dymek z potwierdzeniem (opcjonalnie z przyciskiem, np. "Cofnij") =====
@@ -1623,8 +1773,13 @@ function confirmGlobalItem() {
     if (!pendingGlobalItemName) return;
     const cat = document.getElementById('globalItemCategorySelect').value;
     const name = pendingGlobalItemName;
+    const price = readPriceField('globalItemPrice');
+    if (price === undefined) return;
 
-    normalizeItems(cat).push({ name, completed: false });
+    const item = { name, completed: false };
+    if (price) item.price = price;
+    normalizeItems(cat).push(item);
+    document.getElementById('globalItemPrice').value = '';
 
     pendingGlobalItemName = "";
     document.getElementById('globalSearchInput').value = '';
@@ -1637,6 +1792,7 @@ function confirmGlobalItem() {
 
 function cancelGlobalItem() {
     pendingGlobalItemName = "";
+    document.getElementById('globalItemPrice').value = '';
     document.getElementById('globalItemPrompt').classList.remove('visible');
 }
 
@@ -1646,6 +1802,9 @@ function editRecipe(recipeName) {
     tempRecipeIngredients = JSON.parse(JSON.stringify(recipesData[recipeName] || []));
 
     document.getElementById('newRecipeName').value = recipeName;
+    const rc = recipeCategoryOf(recipeName);
+    document.getElementById('newRecipeCategory').value = rc === RECIPE_OTHER ? DEFAULT_RECIPE_CATEGORY : rc;
+    fillRecipeDetailsForm(recipeMeta[recipeName] || {});
     document.getElementById('recipeFormHeader').textContent = `Edycja: ${recipeName}`;
     document.getElementById('saveRecipeBtn').textContent = 'Zapisz zmiany';
     document.getElementById('cancelEditBtn').style.display = '';
@@ -1658,6 +1817,8 @@ function editRecipe(recipeName) {
 function cancelEditRecipe() {
     editingRecipeName = null;
     document.getElementById('newRecipeName').value = '';
+    document.getElementById('newRecipeCategory').value = recipeFilter !== 'all' && RECIPE_CATEGORIES.includes(recipeFilter) ? recipeFilter : DEFAULT_RECIPE_CATEGORY;
+    fillRecipeDetailsForm({});
     document.getElementById('recipeFormHeader').textContent = 'Nowy przepis';
     document.getElementById('saveRecipeBtn').textContent = 'Zapisz przepis';
     document.getElementById('cancelEditBtn').style.display = 'none';
@@ -1702,7 +1863,13 @@ function handleAddRecipeIngredient() {
 function confirmNewIngredientCategory() {
     if (!pendingNewIngredientName) return;
     const cat = document.getElementById('newItemCategorySelect').value;
+    const price = readPriceField('newItemPrice');
+    if (price === undefined) return;
     pushTempIngredient(cat, pendingNewIngredientName);
+    // Cena nowego produktu: zapisze się przy artykule na liście w chwili zapisu przepisu
+    const ing = tempRecipeIngredients.find(i => i.category === cat && i.name.toLowerCase() === pendingNewIngredientName.toLowerCase());
+    if (ing && price) ing.price = price;
+    document.getElementById('newItemPrice').value = '';
     pendingNewIngredientName = "";
     document.getElementById('recipeIngredientInput').value = '';
     document.getElementById('newItemCategoryPrompt').classList.remove('visible');
@@ -1711,6 +1878,7 @@ function confirmNewIngredientCategory() {
 
 function cancelNewIngredientCategory() {
     pendingNewIngredientName = "";
+    document.getElementById('newItemPrice').value = '';
     document.getElementById('newItemCategoryPrompt').classList.remove('visible');
 }
 
@@ -1764,12 +1932,30 @@ function saveNewRecipe() {
         return;
     }
 
+    const prevMeta = recipeMeta[editingRecipeName || recipeName] || {};
     if (editingRecipeName && editingRecipeName !== recipeName) {
         delete recipesData[editingRecipeName];
+        delete recipeMeta[editingRecipeName];
         plannedDishes.forEach(d => { if (d.name === editingRecipeName) d.name = recipeName; });
     }
 
-    recipesData[recipeName] = [...tempRecipeIngredients];
+    // Nowe produkty z przepisu trafiają na listę jako skreślone (z ceną, jeśli ją podano)
+    let createdItems = 0;
+    tempRecipeIngredients.forEach(ing => {
+        const items = normalizeItems(ing.category);
+        const existing = items.find(i => i.name.toLowerCase() === ing.name.toLowerCase());
+        if (!existing) {
+            const item = { name: ing.name, completed: true };
+            if (priceOf(ing)) item.price = priceOf(ing);
+            items.push(item);
+            createdItems++;
+        } else if (priceOf(ing) && !priceOf(existing)) {
+            existing.price = priceOf(ing);
+        }
+    });
+
+    recipesData[recipeName] = tempRecipeIngredients.map(({ price, ...ing }) => ing);
+    recipeMeta[recipeName] = readRecipeDetailsForm(prevMeta, recipesData[recipeName]);
 
     cancelEditRecipe();
     saveToCloud();
@@ -1784,6 +1970,7 @@ function deleteRecipe(recipeName) {
         }
         delete recipesData[recipeName];
         plannedDishes = plannedDishes.filter(d => d.name !== recipeName);
+        delete recipeMeta[recipeName];
         saveToCloud();
         render();
     }
@@ -1940,6 +2127,17 @@ function undoCross(category, name) {
 }
 
 let editingItem = null; // { category, name }
+
+function readPriceField(id) {
+    const el = document.getElementById(id);
+    const v = parsePrice(el.value);
+    if (Number.isNaN(v)) {
+        alert('Cena powinna być liczbą, np. 4,99 (albo zostaw pole puste).');
+        el.focus();
+        return undefined;
+    }
+    return v && v > 0 ? v : null;
+}
 
 function editItem(category, index) {
     const item = normalizeItems(category)[index];
@@ -2156,30 +2354,168 @@ function renderSummary(remaining) {
     document.getElementById('progressBar').style.width = `${Math.round(done / (done + remaining) * 100)}%`;
 }
 
+// ===== Szczegóły przepisu (czas, porcje, kroki) =====
+const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';
+const ICON_PEOPLE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18 14a6.5 6.5 0 0 1 3.5 6"/></svg>';
+let openRecipeName = null;
+
+function fmtTime(min) {
+    if (!min) return '';
+    if (min < 60) return `${min} min`;
+    const h = Math.floor(min / 60), m = min % 60;
+    return m ? `${h} h ${m} min` : `${h} h`;
+}
+function fmtServings(n) {
+    if (!n) return '';
+    const l10 = n % 10, l100 = n % 100;
+    const w = n === 1 ? 'porcja' : (l10 >= 2 && l10 <= 4 && (l100 < 12 || l100 > 14)) ? 'porcje' : 'porcji';
+    return `${n} ${w}`;
+}
+function recipeMetaLine(name) {
+    const m = recipeMeta[name] || {};
+    return [fmtTime(m.time), fmtServings(m.servings)].filter(Boolean).join(' · ');
+}
+
+function fillRecipeDetailsForm(m) {
+    document.getElementById('newRecipeTime').value = m.time || '';
+    document.getElementById('newRecipeServings').value = m.servings || '';
+    document.getElementById('newRecipeSteps').value = (m.steps || []).join('\n');
+    document.getElementById('newRecipeExtras').value = m.extras || '';
+    document.getElementById('newRecipeTip').value = m.tip || '';
+}
+
+function readRecipeDetailsForm(prev, ingredients) {
+    const int = id => { const v = parseInt(document.getElementById(id).value, 10); return v > 0 ? v : null; };
+    const m = { ...prev, category: document.getElementById('newRecipeCategory').value };
+    m.time = int('newRecipeTime');
+    m.servings = int('newRecipeServings');
+    m.steps = document.getElementById('newRecipeSteps').value.split('\n')
+        .map(l => l.trim().replace(/^(\d+[.)]|[-•*])\s*/, '')).filter(Boolean);
+    m.extras = document.getElementById('newRecipeExtras').value.trim();
+    m.tip = document.getElementById('newRecipeTip').value.trim();
+    // Ilości (np. „400 g”) zostają tylko dla składników, które nadal są w przepisie
+    if (m.amounts) {
+        const names = new Set(ingredients.map(i => i.name));
+        m.amounts = Object.fromEntries(Object.entries(m.amounts).filter(([k]) => names.has(k)));
+    }
+    Object.keys(m).forEach(k => {
+        const v = m[k];
+        if (v == null || v === '' || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v).length)) delete m[k];
+    });
+    return m;
+}
+
+function openRecipe(name) {
+    if (!recipesData[name]) return;
+    openRecipeName = name;
+    const m = recipeMeta[name] || {};
+    const r = jsArg(name);
+    const amounts = m.amounts || {};
+    const onList = ing => {
+        const it = (shoppingData[ing.category] || []).find(i => i.name.toLowerCase() === ing.name.toLowerCase());
+        return it && !it.completed;
+    };
+    const ings = recipesData[name].map(ing => `
+        <li>
+            <span class="rs-dot" style="--c:${categoryColor(ing.category)}"></span>
+            <span class="rs-ing">${escapeHtml(ing.name)}${qtyOf(ing) > 1 ? ` <b class="chip-qty">×${qtyOf(ing)}</b>` : ''}${onList(ing) ? '<small>na liście</small>' : ''}</span>
+            ${amounts[ing.name] ? `<span class="rs-amt">${escapeHtml(amounts[ing.name])}</span>` : ''}
+        </li>`).join('');
+    const meta = [
+        m.time ? `<span>${ICON_CLOCK}${fmtTime(m.time)}</span>` : '',
+        m.servings ? `<span>${ICON_PEOPLE}${fmtServings(m.servings)}</span>` : '',
+        plannedDishes.some(d => d.name === name) ? '<span class="recipe-badge">na liście</span>' : ''
+    ].join('');
+    const steps = (m.steps || []).length
+        ? `<ol class="rs-steps">${m.steps.map(st => `<li>${escapeHtml(st)}</li>`).join('')}</ol>`
+        : `<p class="muted-note">Brak opisu przygotowania. Możesz go dodać w edycji przepisu.</p>`;
+
+    document.getElementById('recipeSheetClose').innerHTML = ICON_X;
+    document.getElementById('recipeSheetBody').innerHTML = `
+        <div class="rs-cat">${escapeHtml(recipeCategoryOf(name))}</div>
+        <h2 class="rs-title">${escapeHtml(name)}</h2>
+        ${meta ? `<div class="rs-meta">${meta}</div>` : ''}
+        <h4 class="rs-h">Składniki</h4>
+        <ul class="rs-ings">${ings}</ul>
+        ${m.extras ? `<p class="rs-extras"><b>Z domu:</b> ${escapeHtml(m.extras)}</p>` : ''}
+        <h4 class="rs-h">Przygotowanie</h4>
+        ${steps}
+        ${m.tip ? `<div class="rs-tip"><b>Wskazówka</b>${escapeHtml(m.tip)}</div>` : ''}`;
+    document.getElementById('recipeSheetActions').innerHTML = `
+        <button type="button" class="btn btn-accent btn-grow" onclick="addToShopping('${r}'); openRecipe('${r}');">+ Dodaj do zakupów</button>
+        <button type="button" class="btn" onclick="closeRecipe(); editRecipe('${r}');">Edytuj</button>`;
+
+    const sheet = document.getElementById('recipeSheet');
+    if (!sheet.classList.contains('visible')) document.getElementById('recipeSheetBody').scrollTop = 0;
+    document.getElementById('recipeBackdrop').classList.add('visible');
+    sheet.classList.add('visible');
+    document.documentElement.classList.add('sheet-open');
+}
+
+function closeRecipe() {
+    if (!openRecipeName) return;
+    openRecipeName = null;
+    document.getElementById('recipeBackdrop').classList.remove('visible');
+    document.getElementById('recipeSheet').classList.remove('visible');
+    document.documentElement.classList.remove('sheet-open');
+}
+
+function setRecipeFilter(f) {
+    recipeFilter = f;
+    if (!editingRecipeName && RECIPE_CATEGORIES.includes(f)) document.getElementById('newRecipeCategory').value = f;
+    renderRecipes();
+}
+
+function recipeCardHtml(rName) {
+    const r = jsArg(rName);
+    const chips = recipesData[rName].map(i =>
+        `<span class="chip" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}${qtyOf(i) > 1 ? ` <b class="chip-qty">×${qtyOf(i)}</b>` : ''}</span>`
+    ).join('');
+    return `
+        <article class="recipe" onclick="openRecipe('${r}')">
+            <div class="recipe-top">
+                <h3><button type="button" class="recipe-open" onclick="event.stopPropagation(); openRecipe('${r}')">${escapeHtml(rName)}</button></h3>
+                <button type="button" class="tool" title="Edytuj przepis" aria-label="Edytuj przepis" onclick="event.stopPropagation(); editRecipe('${r}')">${ICON_EDIT}</button>
+                <button type="button" class="tool del" title="Usuń przepis" aria-label="Usuń przepis" onclick="event.stopPropagation(); deleteRecipe('${r}')">${ICON_X}</button>
+            </div>
+            ${recipeMetaLine(rName) ? `<div class="recipe-meta">${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</div>` : ''}
+            ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
+            <div class="chips">${chips}</div>
+            <button type="button" class="btn btn-soft" onclick="event.stopPropagation(); addToShopping('${r}')">+ Dodaj do zakupów</button>
+        </article>`;
+}
+
 function renderRecipes() {
     const grid = document.getElementById('recipesGrid');
-    const names = Object.keys(recipesData);
+    const filters = document.getElementById('recipeFilters');
+    const sel = document.getElementById('newRecipeCategory');
+    if (sel && !sel.options.length) {
+        sel.innerHTML = RECIPE_CATEGORIES.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
+        sel.value = DEFAULT_RECIPE_CATEGORY;
+    }
+
+    const names = Object.keys(recipesData).sort((a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' }));
+    const groups = [...RECIPE_CATEGORIES, RECIPE_OTHER].map(cat => ({ cat, names: names.filter(n => recipeCategoryOf(n) === cat) }));
+    if (recipeFilter !== 'all' && !groups.some(g => g.cat === recipeFilter && g.names.length) && !RECIPE_CATEGORIES.includes(recipeFilter)) recipeFilter = 'all';
+
+    const chip = (key, label, count) => `<button type="button" role="tab" aria-selected="${recipeFilter === key}" class="rf ${recipeFilter === key ? 'active' : ''} ${count ? '' : 'empty'}" onclick="setRecipeFilter('${jsArg(key)}')">${escapeHtml(label)}<span>${count}</span></button>`;
+    filters.innerHTML = chip('all', 'Wszystkie', names.length) +
+        groups.filter(g => RECIPE_CATEGORIES.includes(g.cat) || g.names.length).map(g => chip(g.cat, g.cat, g.names.length)).join('');
+
     if (names.length === 0) {
         grid.innerHTML = '<div class="muted-note">Brak zapisanych przepisów.</div>';
         return;
     }
-    grid.innerHTML = names.map(rName => {
-        const r = jsArg(rName);
-        const chips = recipesData[rName].map(i =>
-            `<span class="chip" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}${qtyOf(i) > 1 ? ` <b class="chip-qty">×${qtyOf(i)}</b>` : ''}</span>`
-        ).join('');
-        return `
-            <article class="recipe">
-                <div class="recipe-top">
-                    <h3>${escapeHtml(rName)}</h3>
-                    <button type="button" class="tool" title="Edytuj przepis" aria-label="Edytuj przepis" onclick="editRecipe('${r}')">${ICON_EDIT}</button>
-                    <button type="button" class="tool del" title="Usuń przepis" aria-label="Usuń przepis" onclick="deleteRecipe('${r}')">${ICON_X}</button>
-                </div>
-                ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
-                <div class="chips">${chips}</div>
-                <button type="button" class="btn btn-soft" onclick="addToShopping('${r}')">+ Dodaj do zakupów</button>
-            </article>`;
-    }).join('');
+    if (recipeFilter === 'all') {
+        grid.innerHTML = groups.filter(g => g.names.length).map(g => `
+            <h3 class="recipe-group">${escapeHtml(g.cat)} <span>${g.names.length}</span></h3>
+            <div class="recipes-grid">${g.names.map(recipeCardHtml).join('')}</div>`).join('');
+    } else {
+        const g = groups.find(x => x.cat === recipeFilter);
+        grid.innerHTML = g && g.names.length
+            ? `<div class="recipes-grid">${g.names.map(recipeCardHtml).join('')}</div>`
+            : `<div class="muted-note recipe-empty">Brak przepisów w kategorii „${escapeHtml(recipeFilter)}”. Dodaj pierwszy w formularzu poniżej.</div>`;
+    }
 }
 
 function escapeHtml(text) {
