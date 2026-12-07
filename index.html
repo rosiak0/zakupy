@@ -960,8 +960,8 @@
     <header class="topbar">
         <div class="topbar-left">
             <h1>Zakupy</h1>
-            <button type="button" id="syncStatus" class="status status-local" title="Tryb lokalny (skonfiguruj JSONBin)" onclick="this.classList.toggle('show-text')">
-                <span class="status-dot"></span><span class="status-text">Tryb lokalny (skonfiguruj JSONBin)</span>
+            <button type="button" id="syncStatus" class="status status-local" title="Łączenie…" onclick="this.classList.toggle('show-text')">
+                <span class="status-dot"></span><span class="status-text">Łączenie…</span>
             </button>
         </div>
         <nav class="nav" aria-label="Nawigacja">
@@ -1159,6 +1159,18 @@
     <div class="rs-body" id="historyBody"></div>
 </div>
 
+<!-- Kod rodziny (raz na urządzeniu) -->
+<div class="sheet-backdrop" id="codeBackdrop"></div>
+<div class="sheet" id="codeSheet" role="dialog" aria-modal="true" aria-label="Kod rodziny">
+    <div class="sheet-grip"></div>
+    <form class="item-form" onsubmit="event.preventDefault(); saveFamilyCode();">
+        <div class="item-form-head">Kod rodziny<span>Wpisz kod, żeby połączyć się ze wspólną listą. Wystarczy raz na tym urządzeniu.</span></div>
+        <input type="text" id="familyCodeInput" class="field" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Kod">
+        <div class="form-error" id="codeError"></div>
+        <button type="submit" class="btn btn-accent">Połącz</button>
+    </form>
+</div>
+
 <div class="toast" id="toast" role="status" aria-live="polite">
     <span class="toast-text" id="toastText"></span>
     <button type="button" class="toast-action" id="toastAction"></button>
@@ -1166,10 +1178,14 @@
 
 <script>
 // ==========================================
-// KONFIGURACJA CHMURY (JSONBin.io)
+// CHMURA: pośrednik na Cloudflare (kod w folderze worker/)
+// Dostęp chroni kod rodziny, wpisywany raz na każdym urządzeniu.
 // ==========================================
-const BIN_ID = '6ac149e1ac6210605a105d83'; // np. '65f1234abcd...'
-const API_KEY = '$2a$10$7cEzD4gDM5s4pUldEXcgYuO1un5Ke60kRjW11W5cfbVsbkztcPXqq'; // np. '$2a$10$...' 
+const API_URL = 'https://zakupy-api.zakupy-dom-4821.workers.dev';
+// ?doc=test w adresie = osobna, testowa kopia danych (w chmurze i na urządzeniu)
+const DOC = new URLSearchParams(location.search).get('doc') === 'test' ? 'test' : 'main';
+const LSP = DOC === 'main' ? '' : 'test_';
+const FAMILY_KEY = 'app_family_code';
 // ==========================================
 
 const initialData = {
@@ -1407,7 +1423,6 @@ let recipeMeta = {};    // Dodatkowe dane przepisów: { [nazwa]: { category } } 
 let trip = null;        // Zakupy w toku: { start: ISO, cart: [itemKey] } — w chmurze, wspólne
 let history = [];       // Historia zakupów (najnowsze na końcu), maks. HISTORY_MAX wpisów
 const HISTORY_MAX = 100;
-let cloudExtra = {};    // Pola z chmury, których ta wersja nie zna — odsyłamy je bez zmian
 const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko', 'Przekąski i kolacje'];
 const RECIPE_OTHER = 'Inne';
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
@@ -1469,9 +1484,6 @@ function jsArg(text) {
     return escapeHtml(String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
 }
 
-function isConfigured() {
-    return BIN_ID && BIN_ID !== 'TUTAJ_WKLEJ_SWOJ_BIN_ID' && API_KEY && !API_KEY.includes('TUTAJ_WKLEJ');
-}
 
 let lastStatus = { text: '', type: 'local' };
 function updateStatus(text, type) {
@@ -1541,91 +1553,267 @@ function closeAddCategory() {
 }
 
 // ===== Chmura =====
-async function syncWithCloud(showAlert = false) {
-    if (!isConfigured()) {
-        loadLocalFallback();
-        if (showAlert) alert("Chmura JSONBin nie jest skonfigurowana. Uzupełnij zmienne BIN_ID i API_KEY w kodzie.");
+// Telefon wysyła tylko swoje zmiany (różnicę względem ostatniego stanu z serwera),
+// a serwer nakłada je na aktualne dane — dwa telefony nie nadpisują sobie listy.
+// Niewysłane zmiany czekają na urządzeniu i wysyłają się, gdy wróci zasięg.
+
+// --- Zmiany w dokumencie (kopia worker/src/changes.js — zmieniać w obu miejscach) ---
+const sameJSON = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function diffDocs(base, local) {
+    const out = [];
+    const bs = base.shopping || {}, ls = local.shopping || {};
+    const itemsOf = (doc, cat) => (doc.shopping && doc.shopping[cat]) || [];
+    for (const cat of Object.keys(ls)) if (!(cat in bs)) out.push({ t: 'cat', cat, v: true });
+    for (const cat of Object.keys(ls)) {
+        const bItems = new Map(itemsOf(base, cat).map(i => [i.name, i]));
+        const lItems = new Map(itemsOf(local, cat).map(i => [i.name, i]));
+        for (const [name, it] of lItems) if (!sameJSON(bItems.get(name), it)) out.push({ t: 'item', cat, name, v: it });
+        for (const name of bItems.keys()) if (!lItems.has(name)) out.push({ t: 'item', cat, name, v: null });
+    }
+    for (const cat of Object.keys(bs)) if (!(cat in ls)) out.push({ t: 'cat', cat, v: null });
+    const br = base.recipes || {}, lr = local.recipes || {};
+    for (const n of Object.keys(lr)) if (!sameJSON(br[n], lr[n])) out.push({ t: 'recipe', name: n, v: lr[n] });
+    for (const n of Object.keys(br)) if (!(n in lr)) out.push({ t: 'recipe', name: n, v: null });
+    const bm = base.recipeMeta || {}, lm = local.recipeMeta || {};
+    for (const n of Object.keys(lm)) if (!sameJSON(bm[n], lm[n])) out.push({ t: 'meta', name: n, v: lm[n] });
+    for (const n of Object.keys(bm)) if (!(n in lm)) out.push({ t: 'meta', name: n, v: null });
+    const bp = new Set((base.planned || []).map(d => d.name)), lp = new Set((local.planned || []).map(d => d.name));
+    for (const n of lp) if (!bp.has(n)) out.push({ t: 'planned', name: n, v: true });
+    for (const n of bp) if (!lp.has(n)) out.push({ t: 'planned', name: n, v: false });
+    const bt = base.trip || null, lt = local.trip || null;
+    const tripChanged = (bt && bt.start) !== (lt && lt.start);
+    if (tripChanged) out.push({ t: 'trip', v: lt ? { start: lt.start } : null });
+    if (lt) {
+        const bc = new Set(!tripChanged && bt ? bt.cart || [] : []), lc = new Set(lt.cart || []);
+        for (const k of lc) if (!bc.has(k)) out.push({ t: 'cart', key: k, v: true });
+        for (const k of bc) if (!lc.has(k)) out.push({ t: 'cart', key: k, v: false });
+    }
+    const bh = new Set((base.history || []).map(h => h.d));
+    for (const h of local.history || []) if (!bh.has(h.d)) out.push({ t: 'history', v: h });
+    return out;
+}
+function applyChanges(doc, changes) {
+    doc.shopping = doc.shopping || {}; doc.recipes = doc.recipes || {}; doc.planned = doc.planned || [];
+    doc.recipeMeta = doc.recipeMeta || {}; doc.history = doc.history || [];
+    if (doc.trip === undefined) doc.trip = null;
+    for (const c of changes) {
+        if (!c || typeof c !== 'object') continue;
+        switch (c.t) {
+            case 'cat':
+                if (c.v === null) delete doc.shopping[c.cat]; else if (!doc.shopping[c.cat]) doc.shopping[c.cat] = [];
+                break;
+            case 'item': {
+                const arr = doc.shopping[c.cat] || (c.v ? (doc.shopping[c.cat] = []) : null);
+                if (!arr) break;
+                const idx = arr.findIndex(i => i && i.name === c.name);
+                if (c.v === null) { if (idx !== -1) arr.splice(idx, 1); }
+                else if (c.v && typeof c.v.name === 'string') { if (idx === -1) arr.push(c.v); else arr[idx] = c.v; }
+                break;
+            }
+            case 'recipe': if (c.v === null) delete doc.recipes[c.name]; else if (Array.isArray(c.v)) doc.recipes[c.name] = c.v; break;
+            case 'meta': if (c.v === null) delete doc.recipeMeta[c.name]; else if (c.v && typeof c.v === 'object') doc.recipeMeta[c.name] = c.v; break;
+            case 'planned':
+                if (c.v) { if (!doc.planned.some(d => d.name === c.name)) doc.planned.push({ name: c.name }); }
+                else doc.planned = doc.planned.filter(d => d.name !== c.name);
+                break;
+            case 'trip':
+                if (c.v && typeof c.v.start === 'string') { if (!doc.trip || doc.trip.start !== c.v.start) doc.trip = { start: c.v.start, cart: [] }; }
+                else if (c.v === null) doc.trip = null;
+                break;
+            case 'cart':
+                if (!doc.trip || typeof c.key !== 'string') break;
+                if (c.v) { if (!doc.trip.cart.includes(c.key)) doc.trip.cart.push(c.key); }
+                else doc.trip.cart = doc.trip.cart.filter(k => k !== c.key);
+                break;
+            case 'history':
+                if (c.v && typeof c.v.d === 'string' && !doc.history.some(h => h.d === c.v.d)) {
+                    doc.history.push(c.v);
+                    doc.history.sort((a, b) => a.d.localeCompare(b.d));
+                    if (doc.history.length > HISTORY_MAX) doc.history = doc.history.slice(-HISTORY_MAX);
+                }
+                break;
+        }
+    }
+    return doc;
+}
+
+// --- Stan synchronizacji ---
+let baseDoc = null;   // ostatni stan potwierdzony przez serwer
+let baseRev = null;
+let syncBusy = false, pushAgain = false, pushTimer = null, retryTimer = null, lastPull = 0;
+const cloneDoc = d => JSON.parse(JSON.stringify(d));
+const familyCode = () => localStorage.getItem(FAMILY_KEY) || '';
+
+function localDoc() {
+    return { shopping: shoppingData, recipes: recipesData, planned: plannedDishes, recipeMeta, trip, history };
+}
+function setLocalDoc(d) {
+    shoppingData = d.shopping || {};
+    recipesData = d.recipes || {};
+    plannedDishes = Array.isArray(d.planned) ? d.planned : [];
+    recipeMeta = d.recipeMeta && typeof d.recipeMeta === 'object' ? d.recipeMeta : {};
+    trip = d.trip && d.trip.start ? { start: d.trip.start, cart: Array.isArray(d.trip.cart) ? d.trip.cart : [] } : null;
+    history = Array.isArray(d.history) ? d.history : [];
+}
+const pendingCount = () => baseDoc ? diffDocs(baseDoc, localDoc()).length : 0;
+function setSyncedStatus() {
+    const n = pendingCount();
+    if (n) updateStatus('Niewysłane zmiany — wyślę, gdy będzie połączenie', 'local');
+    else updateStatus(DOC === 'test' ? 'Zsynchronizowano (dane testowe)' : 'Zsynchronizowano z chmurą', 'sync');
+}
+
+async function api(path, opts = {}) {
+    const res = await fetch(`${API_URL}${path}${path.includes('?') ? '&' : '?'}doc=${DOC}`, {
+        ...opts,
+        cache: 'no-store',
+        headers: { 'X-Family-Code': familyCode(), ...(opts.body ? { 'Content-Type': 'application/json' } : {}) }
+    });
+    if (res.status === 401) throw Object.assign(new Error('unauthorized'), { auth: true });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok && !data.doc) throw Object.assign(new Error(data.error || `HTTP ${res.status}`), { status: res.status });
+    return data;
+}
+
+// Przyjmuje stan z serwera i nakłada na niego lokalne, jeszcze niewysłane zmiany (od `fromDoc`)
+function adoptServerDoc(serverDoc, rev, fromDoc) {
+    const pending = fromDoc ? diffDocs(fromDoc, localDoc()) : [];
+    const before = JSON.stringify(localDoc());
+    baseDoc = cloneDoc(serverDoc);
+    baseRev = rev;
+    setLocalDoc(applyChanges(cloneDoc(serverDoc), pending));
+    saveLocal();
+    if (JSON.stringify(localDoc()) !== before) render();
+    return pending.length;
+}
+
+function handleSyncError(e, manual) {
+    if (e.auth) {
+        localStorage.removeItem(FAMILY_KEY);
+        updateStatus('Potrzebny kod rodziny', 'error');
+        askFamilyCode('Nieprawidłowy kod rodziny. Spróbuj jeszcze raz.');
         return;
     }
+    updateStatus(pendingCount() ? 'Brak połączenia — zmiany czekają na telefonie' : 'Brak połączenia z chmurą', 'error');
+    if (manual) showToast('Brak połączenia z chmurą');
+    clearTimeout(retryTimer);
+    retryTimer = setTimeout(() => { pendingCount() ? push() : pull(); }, 15000);
+}
 
-    updateStatus("Pobieranie z chmury...", "local");
+// Pobiera aktualny stan (tanio: gdy nic się nie zmieniło, serwer odpowiada „bez zmian”)
+async function pull(manual = false) {
+    if (!familyCode()) { askFamilyCode(); return; }
+    if (syncBusy) { if (manual) showToast('Synchronizacja w toku…'); return; }
+    syncBusy = true;
+    if (manual) updateStatus('Pobieranie z chmury…', 'local');
     try {
-        const response = await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}/latest`, {
-            headers: { 'X-Master-Key': API_KEY }
-        });
-        if (!response.ok) throw new Error("Błąd sieci");
-        const resData = await response.json();
-        if (resData && resData.record) {
-            if (resData.record.shopping) {
-                shoppingData = resData.record.shopping;
-                recipesData = resData.record.recipes || initialRecipes;
-                plannedDishes = Array.isArray(resData.record.planned) ? resData.record.planned : [];
-                recipeMeta = resData.record.recipeMeta && typeof resData.record.recipeMeta === 'object' ? resData.record.recipeMeta : {};
-                const rt = resData.record.trip;
-                trip = rt && typeof rt === 'object' && rt.start ? { start: rt.start, cart: Array.isArray(rt.cart) ? rt.cart : [] } : null;
-                history = Array.isArray(resData.record.history) ? resData.record.history : [];
-                const { shopping, recipes, planned, recipeMeta: _m, trip: _t, history: _h, ...rest } = resData.record;
-                cloudExtra = rest;
-            } else {
-                shoppingData = resData.record;
-                recipesData = initialRecipes;
-            }
-            saveLocal();
-            render();
-            updateStatus("Zsynchronizowano z chmurą", "sync");
-            if (showAlert) showToast("✓ Lista pobrana z chmury");
+        const data = await api(baseDoc && baseRev !== null ? `/data?rev=${baseRev}` : '/data');
+        lastPull = Date.now();
+        if (!data.unchanged) {
+            if (!data.doc) { updateStatus('Lista w chmurze jest pusta', 'error'); return; }
+            if (adoptServerDoc(data.doc, data.rev, baseDoc)) pushAgain = true;
         }
+        setSyncedStatus();
+        if (manual) showToast('✓ Lista aktualna');
     } catch (e) {
-        updateStatus("Błąd synchronizacji (tryb offline)", "error");
-        loadLocalFallback();
-        if (showAlert) alert("Nie udało się połączyć z chmurą. Załadowano wersję lokalną.");
+        handleSyncError(e, manual);
+    } finally {
+        syncBusy = false;
+        if (pushAgain) { pushAgain = false; schedulePush(0); }
     }
 }
 
-async function saveToCloud() {
-    saveLocal();
-    if (!isConfigured()) return;
+function schedulePush(ms = 250) {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(push, ms);
+}
 
+async function push() {
+    if (!familyCode()) return;
+    if (!baseDoc) { pull(); return; }
+    if (syncBusy) { pushAgain = true; return; }
+    const changes = diffDocs(baseDoc, localDoc());
+    if (!changes.length) { setSyncedStatus(); return; }
+    syncBusy = true;
+    updateStatus('Zapisywanie…', 'local');
+    const sent = cloneDoc(localDoc());
     try {
-        await fetch(`https://api.jsonbin.io/v3/b/${BIN_ID}`, {
-            method: 'PUT',
-            headers: {
-                'Content-Type': 'application/json',
-                'X-Master-Key': API_KEY
-            },
-            body: JSON.stringify({ ...cloudExtra, shopping: shoppingData, recipes: recipesData, planned: plannedDishes, recipeMeta, trip, history })
-        });
-        updateStatus("Zsynchronizowano z chmurą", "sync");
+        const data = await api('/changes', { method: 'POST', body: JSON.stringify({ changes }) });
+        lastPull = Date.now();
+        if (data.error) {
+            // Serwer odrzucił zmianę (np. usunięcie bardzo wielu pozycji naraz) — wracamy do stanu z serwera
+            adoptServerDoc(data.doc, data.rev, null);
+            alert('Chmura odrzuciła zmianę: ' + data.error + '. Przywrócono listę z chmury.');
+        } else if (adoptServerDoc(data.doc, data.rev, sent)) {
+            pushAgain = true; // w trakcie wysyłania pojawiły się kolejne zmiany
+        }
+        setSyncedStatus();
     } catch (e) {
-        updateStatus("Zapisano lokalnie (błąd chmury)", "error");
+        handleSyncError(e);
+    } finally {
+        syncBusy = false;
+        if (pushAgain) { pushAgain = false; schedulePush(0); }
     }
+}
+
+// Dawne nazwy — wywoływane w wielu miejscach aplikacji
+function syncWithCloud(manual = false) { return pull(manual); }
+function saveToCloud() {
+    saveLocal();
+    if (familyCode()) { updateStatus('Zapisywanie…', 'local'); schedulePush(); }
 }
 
 function loadLocalFallback() {
-    const savedShopping = localStorage.getItem('app_shopping_data_v22');
-    const savedRecipes = localStorage.getItem('app_recipes_data_v22');
-
-    shoppingData = savedShopping ? JSON.parse(savedShopping) : JSON.parse(JSON.stringify(initialData));
-    recipesData = savedRecipes ? JSON.parse(savedRecipes) : JSON.parse(JSON.stringify(initialRecipes));
-    plannedDishes = JSON.parse(localStorage.getItem('app_planned_dishes') || '[]');
-    recipeMeta = JSON.parse(localStorage.getItem('app_recipe_meta') || '{}');
-    trip = JSON.parse(localStorage.getItem('app_trip') || 'null');
-    history = JSON.parse(localStorage.getItem('app_history') || '[]');
-
+    const get = (k, def) => { try { const v = localStorage.getItem(LSP + k); return v ? JSON.parse(v) : def; } catch (e) { return def; } };
+    setLocalDoc({
+        shopping: get('app_shopping_data_v22', {}),
+        recipes: get('app_recipes_data_v22', {}),
+        planned: get('app_planned_dishes', []),
+        recipeMeta: get('app_recipe_meta', {}),
+        trip: get('app_trip', null),
+        history: get('app_history', [])
+    });
+    // Stan bazowy z poprzedniej synchronizacji (bez niego lokalne dane nie są traktowane jako zmiany)
+    const base = get('app_sync_base', null);
+    if (base && base.doc) { baseDoc = base.doc; baseRev = base.rev; }
     render();
-    if (!isConfigured()) {
-        updateStatus("Tryb lokalny (skonfiguruj JSONBin)", "local");
-    }
 }
 
 function saveLocal() {
-    localStorage.setItem('app_shopping_data_v22', JSON.stringify(shoppingData));
-    localStorage.setItem('app_recipes_data_v22', JSON.stringify(recipesData));
-    localStorage.setItem('app_planned_dishes', JSON.stringify(plannedDishes));
-    localStorage.setItem('app_recipe_meta', JSON.stringify(recipeMeta));
-    localStorage.setItem('app_trip', JSON.stringify(trip));
-    localStorage.setItem('app_history', JSON.stringify(history));
+    const set = (k, v) => localStorage.setItem(LSP + k, JSON.stringify(v));
+    set('app_shopping_data_v22', shoppingData);
+    set('app_recipes_data_v22', recipesData);
+    set('app_planned_dishes', plannedDishes);
+    set('app_recipe_meta', recipeMeta);
+    set('app_trip', trip);
+    set('app_history', history);
+    if (baseDoc) set('app_sync_base', { rev: baseRev, doc: baseDoc });
 }
+
+// --- Kod rodziny ---
+function askFamilyCode(error = '') {
+    document.getElementById('codeError').textContent = error;
+    document.getElementById('codeBackdrop').classList.add('visible');
+    document.getElementById('codeSheet').classList.add('visible');
+    setTimeout(() => document.getElementById('familyCodeInput').focus(), 250);
+}
+function saveFamilyCode() {
+    const v = document.getElementById('familyCodeInput').value.trim();
+    if (!v) { document.getElementById('codeError').textContent = 'Wpisz kod.'; return; }
+    localStorage.setItem(FAMILY_KEY, v);
+    document.getElementById('familyCodeInput').value = '';
+    document.getElementById('codeBackdrop').classList.remove('visible');
+    document.getElementById('codeSheet').classList.remove('visible');
+    pull(true);
+}
+
+// --- Automatyczne odświeżanie: w trakcie zakupów często, poza nimi rzadziej ---
+setInterval(() => {
+    if (document.hidden || !familyCode() || syncBusy) return;
+    if (pendingCount()) { schedulePush(0); return; }
+    if (Date.now() - lastPull >= (trip ? 8000 : 30000)) pull();
+}, 2000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden && familyCode()) pull(); });
+window.addEventListener('online', () => { if (familyCode()) pendingCount() ? push() : pull(); });
 
 // ===== Dymek z potwierdzeniem (opcjonalnie z przyciskiem, np. "Cofnij") =====
 let toastTimer = null;
@@ -2963,9 +3151,7 @@ function escapeHtml(text) {
 }
 
 loadLocalFallback();
-if (isConfigured()) {
-    syncWithCloud(false);
-}
+if (familyCode()) pull(); else askFamilyCode();
 </script>
 
 </body>

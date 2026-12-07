@@ -1,0 +1,18 @@
+name = "zakupy-api"
+main = "src/index.js"
+compatibility_date = "2025-11-01"
+
+# Codzienna kopia zapasowa (03:15 UTC)
+[triggers]
+crons = ["15 3 * * *"]
+
+[[durable_objects.bindings]]
+name = "STORE"
+class_name = "Store"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Store"]
+
+# Sekret FAMILY_CODE (kod rodziny) ustawia się poleceniem:
+#   npx wrangler secret put FAMILY_CODE
