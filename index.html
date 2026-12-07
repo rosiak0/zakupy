@@ -423,7 +423,38 @@
             to { opacity: 1; transform: none; }
         }
 
-        .item-tools { display: flex; align-items: center; gap: 2px; padding-left: 6px; }
+        /* Ilość: − 2 + */
+        .stepper {
+            display: flex;
+            align-items: center;
+            align-self: center;
+            flex-shrink: 0;
+            margin-left: 6px;
+            background: var(--surface);
+            border-radius: 11px;
+            padding: 2px;
+        }
+        .step {
+            width: 30px;
+            height: 32px;
+            border-radius: 9px;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+        }
+        .step svg { width: 14px; height: 14px; }
+        .step:disabled { color: #34343a; cursor: default; }
+        .step:not(:disabled):active { background: var(--surface-2); color: var(--text); }
+        @media (hover: hover) { .step:not(:disabled):hover { background: var(--surface-2); color: var(--text); } }
+        .step-val { min-width: 20px; text-align: center; font-weight: 700; font-size: 0.92rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+        .step-val.is-more { color: var(--accent); }
+        .item-qty-done { margin-left: auto; color: var(--faint); font-size: 0.85rem; font-weight: 600; padding-right: 6px; }
+
+        .item-tools { display: flex; align-items: center; gap: 0; padding-left: 2px; }
+        @media (max-width: 420px) {
+            .item-tools .tool { width: 32px; }
+            .item-main { gap: 12px; }
+        }
         .tool {
             width: 38px;
             height: 38px;
@@ -600,6 +631,21 @@
             color: var(--text);
         }
         .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+        .chip-qty { color: var(--accent); font-weight: 700; }
+        .chip-step { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
+        .chip-step button {
+            width: 24px;
+            height: 24px;
+            border-radius: 50%;
+            display: grid;
+            place-items: center;
+            color: var(--muted);
+            font-size: 1rem;
+            line-height: 1;
+            text-align: center;
+        }
+        .chip-step button:disabled { color: #3a3a40; }
+        .chip-step b { min-width: 14px; text-align: center; color: var(--accent); }
         .chip .chip-x {
             margin: -5px -6px -5px 0;
             width: 26px;
@@ -1106,6 +1152,19 @@ function normalizeItems(category) {
     return shoppingData[category];
 }
 
+const ICON_MINUS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M5 12h14"/></svg>';
+
+// Ilość do kupienia (sztuki / opakowania). Brak pola = 1.
+const MAX_QTY = 99;
+function qtyOf(x) {
+    return Math.max(1, Math.min(MAX_QTY, parseInt(x && x.qty, 10) || 1));
+}
+function setQty(obj, q) {
+    q = Math.max(1, Math.min(MAX_QTY, q));
+    if (q === 1) delete obj.qty; else obj.qty = q;
+}
+const qtyLabel = (x) => qtyOf(x) > 1 ? ` ×${qtyOf(x)}` : '';
+
 // Tekst do argumentu onclick="fn('...')"
 function jsArg(text) {
     return escapeHtml(String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
@@ -1301,7 +1360,7 @@ let suggestActive = -1;
 function allItems() {
     const out = [];
     Object.keys(shoppingData).forEach(cat => {
-        normalizeItems(cat).forEach(item => out.push({ cat, name: item.name, completed: item.completed, folded: foldText(item.name) }));
+        normalizeItems(cat).forEach(item => out.push({ cat, name: item.name, completed: item.completed, qty: item.qty, folded: foldText(item.name) }));
     });
     return out;
 }
@@ -1348,7 +1407,7 @@ function renderSuggestions() {
         if (s.type === 'new') {
             return `<li class="sg sg-new" role="option" data-idx="${idx}">${ICON_PLUS}<span class="sg-name">Dodaj „${escapeHtml(s.name)}”</span></li>`;
         }
-        const state = s.completed ? '' : '<span class="sg-state">na liście</span>';
+        const state = s.completed ? '' : `<span class="sg-state">na liście${qtyLabel(s)} · +1</span>`;
         return `<li class="sg" role="option" data-idx="${idx}">
             <span class="sg-name">${highlight(s.name, q)}</span>
             ${state}
@@ -1393,8 +1452,17 @@ function putItemOnList(cat, name) {
     const items = normalizeItems(cat);
     const existing = items.find(i => i.name.toLowerCase() === name.toLowerCase());
     if (existing && !existing.completed) {
-        showToast(`${existing.name} — już jest na liście`);
+        const before = qtyOf(existing);
+        if (before >= MAX_QTY) return;
+        setQty(existing, before + 1);
+        saveToCloud();
+        render();
         flashItem(cat, existing.name);
+        showToast(`${existing.name} — teraz ×${before + 1}`, 'Cofnij', () => {
+            setQty(existing, before);
+            saveToCloud();
+            render();
+        });
         return;
     }
     if (existing) existing.completed = false;
@@ -1553,7 +1621,7 @@ function handleAddRecipeIngredient() {
         const extractedName = bracketMatch[1].trim();
         const extractedCat = bracketMatch[2].trim();
         if (shoppingData[extractedCat]) {
-            tempRecipeIngredients.push({ category: extractedCat, name: extractedName });
+            pushTempIngredient(extractedCat, extractedName);
             input.value = '';
             cancelNewIngredientCategory();
             renderTempIngredients();
@@ -1564,7 +1632,7 @@ function handleAddRecipeIngredient() {
     for (const cat of Object.keys(shoppingData)) {
         const match = normalizeItems(cat).find(i => i.name.toLowerCase() === rawVal.toLowerCase());
         if (match) {
-            tempRecipeIngredients.push({ category: cat, name: match.name });
+            pushTempIngredient(cat, match.name);
             input.value = '';
             cancelNewIngredientCategory();
             renderTempIngredients();
@@ -1580,7 +1648,7 @@ function handleAddRecipeIngredient() {
 function confirmNewIngredientCategory() {
     if (!pendingNewIngredientName) return;
     const cat = document.getElementById('newItemCategorySelect').value;
-    tempRecipeIngredients.push({ category: cat, name: pendingNewIngredientName });
+    pushTempIngredient(cat, pendingNewIngredientName);
     pendingNewIngredientName = "";
     document.getElementById('recipeIngredientInput').value = '';
     document.getElementById('newItemCategoryPrompt').classList.remove('visible');
@@ -1605,10 +1673,29 @@ function renderTempIngredients() {
         return;
     }
     list.innerHTML = tempRecipeIngredients.map((ing, idx) => `
-        <li class="chip" style="--c:${categoryColor(ing.category)}" title="${escapeHtml(ing.category)}">
+        <li class="chip chip-edit" style="--c:${categoryColor(ing.category)}" title="${escapeHtml(ing.category)}">
             ${escapeHtml(ing.name)}
+            <span class="chip-step">
+                <button type="button" onclick="changeTempQty(${idx}, -1)" ${qtyOf(ing) <= 1 ? 'disabled' : ''} aria-label="Mniej">−</button>
+                <b>${qtyOf(ing)}</b>
+                <button type="button" onclick="changeTempQty(${idx}, 1)" aria-label="Więcej">+</button>
+            </span>
             <button type="button" class="chip-x" onclick="removeTempIngredient(${idx})" aria-label="Usuń składnik">&times;</button>
         </li>`).join('');
+}
+
+function changeTempQty(idx, delta) {
+    const ing = tempRecipeIngredients[idx];
+    if (!ing) return;
+    setQty(ing, qtyOf(ing) + delta);
+    renderTempIngredients();
+}
+
+// Ten sam składnik dodany drugi raz do przepisu zwiększa jego ilość
+function pushTempIngredient(category, name) {
+    const same = tempRecipeIngredients.find(i => i.category === category && i.name.toLowerCase() === name.toLowerCase());
+    if (same) setQty(same, qtyOf(same) + 1);
+    else tempRecipeIngredients.push({ category, name });
 }
 
 function saveNewRecipe() {
@@ -1656,21 +1743,30 @@ function addToShopping(recipeName) {
     ingredients.forEach(ing => {
         const items = normalizeItems(ing.category);
         const existing = items.find(i => i.name.toLowerCase() === ing.name.toLowerCase());
+        const q = qtyOf(ing);
         if (existing) {
-            if (existing.completed) added++;
-            existing.completed = false;
+            if (existing.completed) {
+                // Artykułu nie było na liście: bierzemy ilość z przepisu
+                existing.completed = false;
+                setQty(existing, q);
+            } else {
+                // Już jest na liście (z innego przepisu lub dodany ręcznie): sumujemy
+                setQty(existing, qtyOf(existing) + q);
+            }
             sessionDone.delete(itemKey(ing.category, existing.name));
         } else {
-            items.push({ name: ing.name, completed: false });
-            added++;
+            const item = { name: ing.name, completed: false };
+            setQty(item, q);
+            items.push(item);
         }
+        added++;
     });
 
     if (!plannedDishes.some(d => d.name === recipeName)) plannedDishes.push({ name: recipeName });
 
     saveToCloud();
     render();
-    showToast(added ? `✓ ${recipeName}: ${added} skł. na liście` : `${recipeName}: wszystko już jest na liście`);
+    showToast(`✓ ${recipeName}: ${added} skł. dodano do listy`);
 }
 
 // Ile składników dania jest jeszcze do kupienia
@@ -1769,6 +1865,16 @@ function toggleItem(category, index, el) {
     }
 }
 
+function changeQty(category, index, delta) {
+    const item = normalizeItems(category)[index];
+    if (!item) return;
+    const next = qtyOf(item) + delta;
+    if (next < 1 || next > MAX_QTY) return;
+    setQty(item, next);
+    saveToCloud();
+    render();
+}
+
 function undoCross(category, name) {
     const item = normalizeItems(category).find(i => i.name === name);
     if (!item) return;
@@ -1832,15 +1938,22 @@ function itemRowHtml(category, item, index) {
                 <button type="button" class="item-main" onclick="toggleItem('${cat}', ${index}, this)" title="Przywróć na listę">
                     <span class="cb">${ICON_CHECK}</span>
                     <span class="item-text">${escapeHtml(item.name)}</span>
+                    ${qtyOf(item) > 1 ? `<span class="item-qty-done">×${qtyOf(item)}</span>` : ''}
                 </button>
             </li>`;
     }
+    const q = qtyOf(item);
     return `
         <li class="item" data-key="${key}">
             <button type="button" class="item-main" onclick="toggleItem('${cat}', ${index}, this)">
                 <span class="cb">${ICON_CHECK}</span>
                 <span class="item-text">${escapeHtml(item.name)}</span>
             </button>
+            <div class="stepper" role="group" aria-label="Ilość">
+                <button type="button" class="step" ${q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeQty('${cat}', ${index}, -1)">${ICON_MINUS}</button>
+                <span class="step-val ${q > 1 ? 'is-more' : ''}" aria-live="polite">${q}</span>
+                <button type="button" class="step" aria-label="Więcej" onclick="changeQty('${cat}', ${index}, 1)">${ICON_PLUS}</button>
+            </div>
             <div class="item-tools">
                 <button type="button" class="tool" title="Edytuj nazwę" aria-label="Edytuj nazwę" onclick="editItem('${cat}', ${index})">${ICON_EDIT}</button>
                 <button type="button" class="tool del" title="Usuń artykuł" aria-label="Usuń artykuł" onclick="deleteItem('${cat}', ${index})">${ICON_X}</button>
@@ -1952,7 +2065,7 @@ function renderRecipes() {
     grid.innerHTML = names.map(rName => {
         const r = jsArg(rName);
         const chips = recipesData[rName].map(i =>
-            `<span class="chip" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}</span>`
+            `<span class="chip" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}${qtyOf(i) > 1 ? ` <b class="chip-qty">×${qtyOf(i)}</b>` : ''}</span>`
         ).join('');
         return `
             <article class="recipe">
