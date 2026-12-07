@@ -348,6 +348,62 @@
             transition: width 0.4s ease;
         }
 
+        /* ===== Planowanie / zakupy ===== */
+        .mode-bar:empty { display: none; }
+        .mode-bar { margin-top: 14px; }
+        .view-recipes .mode-bar { display: none; }
+        .trip-start { width: 100%; gap: 10px; display: flex; align-items: center; justify-content: center; }
+        .trip-start svg { width: 20px; height: 20px; }
+        .mode-hint { margin: 0; color: var(--faint); font-size: 0.88rem; }
+        .trip-bar {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 8px 8px 8px 14px;
+            border-radius: 14px;
+            background: var(--accent-soft);
+        }
+        .trip-live { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px rgba(239,169,143,0.18); flex-shrink: 0; animation: pulse 1.6s ease-in-out infinite; }
+        @keyframes pulse { 50% { box-shadow: 0 0 0 7px rgba(239,169,143,0.05); } }
+        .trip-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+        .trip-info b { color: var(--accent); font-size: 0.95rem; }
+        .trip-info small { color: var(--muted); font-size: 0.78rem; }
+        .trip-end { min-height: 40px; padding: 0 16px; }
+        .item-qty-badge { margin-left: auto; padding-left: 8px; font-weight: 800; color: var(--accent); font-size: 1rem; }
+        .in-cart .item-qty-badge { color: var(--faint); }
+        .item.plan .item-main { padding-left: 4px; }
+        .cat-count.all-in { color: var(--accent); }
+        .danger-link { color: var(--danger) !important; align-self: center; margin-top: 4px; font-size: 0.85rem; }
+        #tripSheet .danger-link { display: block; margin: 8px auto 0; }
+
+        /* Podsumowanie i historia */
+        .trip-form { display: flex; flex-direction: column; gap: 14px; padding: 4px 6px 12px; }
+        .ts-head { font-weight: 800; font-size: 1.25rem; letter-spacing: -0.02em; }
+        .ts-head span { display: block; margin-top: 3px; font-size: 0.8rem; font-weight: 600; color: var(--faint); letter-spacing: 0; }
+        .ts-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .ts-stats > div { background: var(--surface-2); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 2px; }
+        .ts-stats b { font-size: 1.5rem; font-weight: 800; letter-spacing: -0.03em; color: var(--accent); }
+        .ts-stats b small { font-size: 0.95rem; color: var(--muted); }
+        .ts-stats span { font-size: 0.78rem; color: var(--muted); }
+        .ts-miss { display: flex; flex-direction: column; gap: 8px; }
+        .ts-miss-head { font-size: 0.76rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+        .ts-all { color: var(--muted); font-size: 0.9rem; }
+        .trip-actions { padding: 0 6px; }
+        .hms { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 16px 0 6px; }
+        .hm { background: var(--surface-2); border-radius: 14px; padding: 10px 12px; display: flex; flex-direction: column; gap: 1px; }
+        .hm span { font-size: 0.75rem; color: var(--muted); text-transform: capitalize; }
+        .hm b { font-size: 1.15rem; font-weight: 800; color: var(--text); }
+        .hm small { font-size: 0.72rem; color: var(--faint); }
+        .hrs { list-style: none; margin: 8px 0 0; padding: 0; }
+        .hr { padding: 12px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 3px; }
+        .hr:last-child { border-bottom: 0; }
+        .hr-top { display: flex; align-items: baseline; gap: 10px; }
+        .hr-date { flex: 1; font-weight: 700; }
+        .hr-sum { color: var(--accent); font-weight: 800; }
+        .hr-meta { font-size: 0.8rem; color: var(--muted); }
+        .hr-line { font-size: 0.82rem; color: var(--faint); line-height: 1.4; }
+        .hr-miss { color: #b98a7a; }
+
         /* ===== Lista kategorii ===== */
         .list { margin-top: 22px; }
 
@@ -952,6 +1008,7 @@
 
     <div class="summary" id="summary"></div>
     <div class="progress" id="progress" hidden><i id="progressBar"></i></div>
+    <div class="mode-bar" id="modeBar"></div>
     <div class="planned" id="planned" hidden></div>
 
     <!-- Przepisy (zwijane) -->
@@ -1038,9 +1095,13 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v6M9 13.5h6"/></svg>
         <span>Nowa kategoria</span>
     </button>
+    <button type="button" class="sheet-item" onclick="closeMenu(); openHistory();">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
+        <span>Historia zakupów<small>Wydatki i to, czego nie kupiono</small></span>
+    </button>
     <button type="button" class="sheet-item danger" onclick="closeMenu(); startNewShopping();">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.6a1 1 0 0 0 1-.8L21 7H6"/></svg>
-        <span>Nowe zakupy<small>Skreśla wszystko i czyści listę dań</small></span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+        <span>Wyczyść listę<small>Zdejmuje wszystko z listy i czyści listę dań</small></span>
     </button>
     <button type="button" class="btn btn-ghost sheet-cancel" onclick="closeMenu()">Zamknij</button>
 </div>
@@ -1063,6 +1124,7 @@
             <button type="submit" class="btn btn-accent btn-grow">Zapisz</button>
             <button type="button" class="btn btn-ghost" onclick="closeItemSheet()">Anuluj</button>
         </div>
+        <button type="button" class="link-btn danger-link" onclick="deleteEditingItem()">Usuń artykuł na stałe</button>
     </form>
 </div>
 
@@ -1073,6 +1135,26 @@
     <button type="button" class="tool rs-close" id="recipeSheetClose" aria-label="Zamknij" onclick="closeRecipe()"></button>
     <div class="rs-body" id="recipeSheetBody"></div>
     <div class="rs-actions" id="recipeSheetActions"></div>
+</div>
+
+<!-- Podsumowanie zakupów -->
+<div class="sheet-backdrop" id="tripBackdrop" onclick="closeTripSummary()"></div>
+<div class="sheet" id="tripSheet" role="dialog" aria-label="Podsumowanie zakupów">
+    <div class="sheet-grip"></div>
+    <div class="trip-form" id="tripSheetBody"></div>
+    <div class="form-row trip-actions">
+        <button type="button" class="btn btn-accent btn-grow" onclick="finishTrip()">Zakończ i zapisz</button>
+        <button type="button" class="btn btn-ghost" onclick="closeTripSummary()">Wróć</button>
+    </div>
+    <button type="button" class="link-btn danger-link" onclick="cancelTrip()">Przerwij zakupy bez zapisu</button>
+</div>
+
+<!-- Historia zakupów -->
+<div class="sheet-backdrop" id="historyBackdrop" onclick="closeHistory()"></div>
+<div class="sheet recipe-sheet" id="historySheet" role="dialog" aria-label="Historia zakupów">
+    <div class="sheet-grip"></div>
+    <button type="button" class="tool rs-close" aria-label="Zamknij" onclick="closeHistory()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+    <div class="rs-body" id="historyBody"></div>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1320,6 +1402,10 @@ let pendingNewIngredientName = "";
 let editingRecipeName = null; // Śledzi, który przepis jest aktualnie edytowany
 let plannedDishes = []; // Dania dodane do zakupów: [{ name }] — zapisywane w chmurze, wspólne dla wszystkich
 let recipeMeta = {};    // Dodatkowe dane przepisów: { [nazwa]: { category } } — w chmurze
+let trip = null;        // Zakupy w toku: { start: ISO, cart: [itemKey] } — w chmurze, wspólne
+let history = [];       // Historia zakupów (najnowsze na końcu), maks. HISTORY_MAX wpisów
+const HISTORY_MAX = 100;
+let cloudExtra = {};    // Pola z chmury, których ta wersja nie zna — odsyłamy je bez zmian
 const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko', 'Przekąski i kolacje'];
 const RECIPE_OTHER = 'Inne';
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
@@ -1435,7 +1521,7 @@ function closeMenu() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); closeRecipe(); }
+    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
 });
 
 function openAddCategory() {
@@ -1473,6 +1559,11 @@ async function syncWithCloud(showAlert = false) {
                 recipesData = resData.record.recipes || initialRecipes;
                 plannedDishes = Array.isArray(resData.record.planned) ? resData.record.planned : [];
                 recipeMeta = resData.record.recipeMeta && typeof resData.record.recipeMeta === 'object' ? resData.record.recipeMeta : {};
+                const rt = resData.record.trip;
+                trip = rt && typeof rt === 'object' && rt.start ? { start: rt.start, cart: Array.isArray(rt.cart) ? rt.cart : [] } : null;
+                history = Array.isArray(resData.record.history) ? resData.record.history : [];
+                const { shopping, recipes, planned, recipeMeta: _m, trip: _t, history: _h, ...rest } = resData.record;
+                cloudExtra = rest;
             } else {
                 shoppingData = resData.record;
                 recipesData = initialRecipes;
@@ -1500,7 +1591,7 @@ async function saveToCloud() {
                 'Content-Type': 'application/json',
                 'X-Master-Key': API_KEY
             },
-            body: JSON.stringify({ shopping: shoppingData, recipes: recipesData, planned: plannedDishes, recipeMeta })
+            body: JSON.stringify({ ...cloudExtra, shopping: shoppingData, recipes: recipesData, planned: plannedDishes, recipeMeta, trip, history })
         });
         updateStatus("Zsynchronizowano z chmurą", "sync");
     } catch (e) {
@@ -1516,6 +1607,8 @@ function loadLocalFallback() {
     recipesData = savedRecipes ? JSON.parse(savedRecipes) : JSON.parse(JSON.stringify(initialRecipes));
     plannedDishes = JSON.parse(localStorage.getItem('app_planned_dishes') || '[]');
     recipeMeta = JSON.parse(localStorage.getItem('app_recipe_meta') || '{}');
+    trip = JSON.parse(localStorage.getItem('app_trip') || 'null');
+    history = JSON.parse(localStorage.getItem('app_history') || '[]');
 
     render();
     if (!isConfigured()) {
@@ -1528,6 +1621,8 @@ function saveLocal() {
     localStorage.setItem('app_recipes_data_v22', JSON.stringify(recipesData));
     localStorage.setItem('app_planned_dishes', JSON.stringify(plannedDishes));
     localStorage.setItem('app_recipe_meta', JSON.stringify(recipeMeta));
+    localStorage.setItem('app_trip', JSON.stringify(trip));
+    localStorage.setItem('app_history', JSON.stringify(history));
 }
 
 // ===== Dymek z potwierdzeniem (opcjonalnie z przyciskiem, np. "Cofnij") =====
@@ -2052,7 +2147,7 @@ function dishStatus(name) {
     let left = 0;
     ings.forEach(ing => {
         const item = (shoppingData[ing.category] || []).find(i => (typeof i === 'string' ? i : i.name).toLowerCase() === ing.name.toLowerCase());
-        if (item && item.completed === false) left++;
+        if (item && item.completed === false && !inCart(ing.category, item.name)) left++;
     });
     return { left, total: ings.length };
 }
@@ -2095,14 +2190,15 @@ function renderPlanned() {
 function startNewShopping() {
     const remaining = allItems().filter(i => !i.completed).length;
     const msg = remaining
-        ? `Nowe zakupy: skreślić wszystkie ${remaining} artykuły z listy „do kupienia”?\n\nPotem dodajesz to, czego potrzebujesz, przez wyszukiwarkę.`
+        ? `Wyczyścić listę? Wszystkie ${remaining} artykuły zostaną zdjęte z listy (przywrócisz je z „Poza listą” albo przez wyszukiwarkę).${trip ? '\n\nZakupy w toku zostaną przerwane bez zapisu.' : ''}`
         : 'Lista „do kupienia” jest już pusta.';
     if (!remaining && !plannedDishes.length) { alert(msg); return; }
-    if (confirm(remaining ? msg : 'Nowe zakupy: wyczyścić listę dań?')) {
+    if (confirm(remaining ? msg : 'Wyczyścić listę dań?')) {
         Object.keys(shoppingData).forEach(cat => {
             shoppingData[cat] = normalizeItems(cat).map(i => ({ ...i, completed: true })); // ilość i cena zostają
         });
         plannedDishes = [];
+        trip = null;
         sessionDone.clear();
         saveToCloud();
         render();
@@ -2126,29 +2222,23 @@ function toggleItem(category, index, el) {
     const items = normalizeItems(category);
     const item = items[index];
     if (!item) return;
-    item.completed = !item.completed;
+    if (!item.completed) { removeFromList(category, index); return; }
+    item.completed = false;
     saveToCloud();
+    render();
+    flashItem(category, item.name);
+    if (trip) showToast(`✓ ${item.name} — na liście`);
+}
 
-    if (item.completed) {
-        bumpBought(item, 1);
-        sessionDone.add(itemKey(category, item.name));
-        saveSession();
-        const row = el && el.closest('.item');
-        if (row && !row.classList.contains('is-done')) {
-            row.classList.add('leaving');
-            scheduleRender(620);
-        } else {
-            render();
-        }
-        const name = item.name;
-        showToast(`Skreślono: ${name}`, 'Cofnij', () => undoCross(category, name));
-    } else {
-        // Odznaczenie tuż po skreśleniu = pomyłka, więc nie liczymy zakupu
-        if (sessionDone.has(itemKey(category, item.name))) bumpBought(item, -1);
-        sessionDone.delete(itemKey(category, item.name));
-        render();
-        flashItem(category, item.name);
-    }
+// Planowanie: zdjęcie artykułu z listy (zostaje w „Skreślonych”, można go przywrócić)
+function removeFromList(category, index) {
+    const item = normalizeItems(category)[index];
+    if (!item || item.completed) return;
+    item.completed = true;
+    saveToCloud();
+    render();
+    const name = item.name;
+    showToast(`Zdjęto z listy: ${name}`, 'Cofnij', () => undoCross(category, name));
 }
 
 function changeQty(category, index, delta) {
@@ -2220,6 +2310,7 @@ function saveItemSheet() {
     }
     const oldName = item.name;
     item.name = newName;
+    if (trip) trip.cart = trip.cart.map(k => k === itemKey(editingItem.category, oldName) ? itemKey(editingItem.category, newName) : k);
     if (price === null || price === 0) delete item.price; else item.price = price;
     // Przepisy korzystające z tego artykułu dostają nową nazwę
     if (oldName !== newName) {
@@ -2230,6 +2321,15 @@ function saveItemSheet() {
     closeItemSheet();
     saveToCloud();
     render();
+}
+
+function deleteEditingItem() {
+    if (!editingItem) return;
+    const items = normalizeItems(editingItem.category);
+    const idx = items.findIndex(i => i.name === editingItem.name);
+    const cat = editingItem.category;
+    closeItemSheet();
+    if (idx !== -1) deleteItem(cat, idx);
 }
 
 function deleteItem(category, index) {
@@ -2278,10 +2378,23 @@ function itemRowHtml(category, item, index) {
     const q = qtyOf(item);
     const price = priceOf(item);
     const priceLine = price ? `<span class="item-price">${q > 1 ? `${q} × ${fmtPLN(price)} = ${fmtPLN(q * price)}` : fmtPLN(price)}</span>` : '';
-    return `
-        <li class="item" data-key="${key}">
-            <button type="button" class="item-main" onclick="toggleItem('${cat}', ${index}, this)">
+    const nm = jsArg(item.name);
+    if (trip) {
+        // Zakupy: dotknięcie = do koszyka / z koszyka
+        const c = inCart(category, item.name);
+        return `
+        <li class="item ${c ? 'is-done in-cart' : ''}" data-key="${key}">
+            <button type="button" class="item-main" onclick="toggleCart('${cat}', '${nm}')" title="${c ? 'Wyjmij z koszyka' : 'Do koszyka'}">
                 <span class="cb">${ICON_CHECK}</span>
+                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${c ? '' : priceLine}</span>
+                ${q > 1 ? `<span class="item-qty-badge">×${q}</span>` : ''}
+            </button>
+        </li>`;
+    }
+    // Planowanie: dotknięcie = edycja, × = zdejmij z listy
+    return `
+        <li class="item plan" data-key="${key}">
+            <button type="button" class="item-main" onclick="editItem('${cat}', ${index})" title="Edytuj">
                 <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${priceLine}</span>
             </button>
             <div class="stepper" role="group" aria-label="Ilość">
@@ -2290,8 +2403,7 @@ function itemRowHtml(category, item, index) {
                 <button type="button" class="step" aria-label="Więcej" onclick="changeQty('${cat}', ${index}, 1)">${ICON_PLUS}</button>
             </div>
             <div class="item-tools">
-                <button type="button" class="tool" title="Edytuj nazwę i cenę" aria-label="Edytuj nazwę i cenę" onclick="editItem('${cat}', ${index})">${ICON_EDIT}</button>
-                <button type="button" class="tool del" title="Usuń artykuł" aria-label="Usuń artykuł" onclick="deleteItem('${cat}', ${index})">${ICON_X}</button>
+                <button type="button" class="tool del" title="Zdejmij z listy" aria-label="Zdejmij z listy" onclick="removeFromList('${cat}', ${index})">${ICON_X}</button>
             </div>
         </li>`;
 }
@@ -2307,18 +2419,18 @@ function render() {
 
     const blocks = categories.map(category => {
         const items = normalizeItems(category);
-        items.sort((a, b) => {
-            if (a.completed !== b.completed) return a.completed ? 1 : -1;
-            return a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' });
-        });
-        const remaining = items.filter(i => !i.completed).length;
+        // Kolejność: do kupienia, w koszyku (podczas zakupów), skreślone
+        const rank = i => i.completed ? 2 : inCart(category, i.name) ? 1 : 0;
+        items.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }));
+        const onList = items.filter(i => !i.completed).length;
+        const remaining = items.filter(i => !i.completed && !inCart(category, i.name)).length;
         totalRemaining += remaining;
-        return { category, items, remaining, done: items.length - remaining };
+        return { category, items, remaining, onList, done: items.length - onList };
     });
 
     // Kategorie z zakupami na górze, puste na dole (kolejność w grupach bez zmian)
-    const active = blocks.filter(b => b.remaining > 0);
-    const empty = blocks.filter(b => b.remaining === 0);
+    const active = blocks.filter(b => b.onList > 0);
+    const empty = blocks.filter(b => b.onList === 0);
 
     const activeHtml = active.map(({ category, items, remaining, done }) => {
         const expanded = expandedCompleted.has(category);
@@ -2329,7 +2441,7 @@ function render() {
         });
         const doneSection = done > 0 ? `
             <button type="button" class="more ${expanded ? 'open' : ''}" aria-expanded="${expanded}" onclick="toggleCompletedGroup('${jsArg(category)}')">
-                Skreślone (${done}) <span class="chev">›</span>
+                Poza listą (${done}) <span class="chev">›</span>
             </button>
             ${expanded ? `<ul class="items">${doneRows}</ul>` : ''}` : '';
         return `
@@ -2337,7 +2449,7 @@ function render() {
                 <header class="cat-head">
                     <span class="cat-dot"></span>
                     <h2>${escapeHtml(category)}</h2>
-                    <span class="cat-count" title="Do kupienia">${remaining}</span>
+                    <span class="cat-count ${remaining === 0 ? 'all-in' : ''}" title="Do kupienia">${remaining || '✓'}</span>
                 </header>
                 <ul class="items">${rows}</ul>
                 ${doneSection}
@@ -2346,7 +2458,7 @@ function render() {
 
     const emptyHtml = empty.map(({ category, items, done }) => {
         const expanded = expandedCompleted.has(category);
-        const info = items.length === 0 ? 'pusta' : `wszystko kupione · ${done}`;
+        const info = items.length === 0 ? 'pusta' : `nic na liście · ${done}`;
         const rows = items.map((item, index) => itemRowHtml(category, item, index)).join('');
         return `
             <section class="cat cat-empty" style="--c:${categoryColor(category)}">
@@ -2362,42 +2474,209 @@ function render() {
     const label = active.length && empty.length ? '<div class="list-label">Nic do kupienia</div>' : '';
     document.getElementById('categoriesGrid').innerHTML = activeHtml + label + emptyHtml;
 
-    renderSummary(totalRemaining);
+    renderSummary();
     renderPlanned();
 }
 
-function renderSummary(remaining) {
-    // Porządek w zbiorze "skreślone w tych zakupach": tylko nadal skreślone artykuły
-    const existing = new Set();
-    Object.keys(shoppingData).forEach(cat => normalizeItems(cat).forEach(i => { if (i.completed) existing.add(itemKey(cat, i.name)); }));
-    sessionDone = new Set([...sessionDone].filter(k => existing.has(k)));
-    if (remaining === 0) sessionDone.clear();
-    saveSession();
+// ===== Planowanie i zakupy =====
+const inCart = (cat, name) => !!trip && trip.cart.includes(itemKey(cat, name));
 
-    const done = sessionDone.size;
+// Artykuły na liście z informacją, czy są w koszyku
+function listItems() {
+    const out = [];
+    Object.keys(shoppingData).forEach(cat => normalizeItems(cat).forEach(i => {
+        if (!i.completed) out.push({ cat, item: i, inCart: inCart(cat, i.name) });
+    }));
+    return out;
+}
+function costOf(entries) {
+    let cost = 0, unpriced = 0;
+    entries.forEach(({ item }) => { const p = priceOf(item); if (p) cost += p * qtyOf(item); else unpriced++; });
+    return { cost, unpriced };
+}
+const fmtZl = v => PLN_ROUND.format(Math.round(v));
+function fmtClock(iso) {
+    return new Date(iso).toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit' });
+}
+
+function renderSummary() {
     const summary = document.getElementById('summary');
     const progress = document.getElementById('progress');
+    const bar = document.getElementById('modeBar');
+    const all = listItems();
+    const cart = all.filter(e => e.inCart);
+    const left = all.filter(e => !e.inCart);
 
-    if (remaining === 0) {
-        summary.className = 'summary all-done';
-        summary.innerHTML = '<b>Wszystko kupione</b><span class="sum-label">✓</span>';
+    if (!trip) {
         progress.hidden = true;
+        if (!all.length) {
+            summary.className = 'summary all-done';
+            summary.innerHTML = '<b>Lista jest pusta</b>';
+            bar.innerHTML = '<p class="mode-hint">Dodaj produkty przez wyszukiwarkę albo z przepisów.</p>';
+            return;
+        }
+        const { cost, unpriced } = costOf(all);
+        summary.className = 'summary';
+        summary.innerHTML = `<b>${all.length}</b><span class="sum-label">na liście</span>${cost > 0 ? `<span class="sum-side"><span class="sum-cost">≈ ${fmtZl(cost)}${unpriced ? `<small> +${unpriced} bez ceny</small>` : ''}</span></span>` : ''}`;
+        bar.innerHTML = `<button type="button" class="btn btn-accent trip-start" onclick="startTrip()">${ICON_CART}Rozpocznij zakupy</button>`;
         return;
     }
-    summary.className = 'summary';
-    let cost = 0, unpriced = 0;
-    Object.keys(shoppingData).forEach(cat => normalizeItems(cat).forEach(i => {
-        if (i.completed) return;
-        const p = priceOf(i);
-        if (p) cost += p * qtyOf(i); else unpriced++;
-    }));
-    const costHtml = cost > 0
-        ? `<span class="sum-cost" title="Szacunek wg cen zapisanych przy artykułach${unpriced ? `; ${unpriced} bez ceny` : ''}">≈ ${PLN_ROUND.format(Math.round(cost))}${unpriced ? `<small> +${unpriced} bez ceny</small>` : ''}</span>`
-        : '';
-    const doneHtml = done ? `<span class="sum-done">${done} z ${done + remaining} w koszyku</span>` : '';
-    summary.innerHTML = `<b>${remaining}</b><span class="sum-label">do kupienia</span>${costHtml || doneHtml ? `<span class="sum-side">${costHtml}${doneHtml}</span>` : ''}`;
-    progress.hidden = done === 0;
-    document.getElementById('progressBar').style.width = `${Math.round(done / (done + remaining) * 100)}%`;
+
+    const { cost: cartCost } = costOf(cart);
+    summary.className = left.length ? 'summary' : 'summary all-done';
+    summary.innerHTML = left.length
+        ? `<b>${left.length}</b><span class="sum-label">do kupienia</span><span class="sum-side">${cartCost > 0 ? `<span class="sum-cost">≈ ${fmtZl(cartCost)}<small>${cart.length} z ${all.length} w koszyku</small></span>` : `<span class="sum-done">${cart.length} z ${all.length} w koszyku</span>`}</span>`
+        : `<b>Wszystko w koszyku</b><span class="sum-side">${cartCost > 0 ? `<span class="sum-cost">≈ ${fmtZl(cartCost)}</span>` : ''}</span>`;
+    progress.hidden = false;
+    document.getElementById('progressBar').style.width = `${all.length ? Math.round(cart.length / all.length * 100) : 0}%`;
+    bar.innerHTML = `
+        <div class="trip-bar">
+            <span class="trip-live"></span>
+            <span class="trip-info"><b>Zakupy w toku</b><small>od ${fmtClock(trip.start)}</small></span>
+            <button type="button" class="btn ${left.length ? '' : 'btn-accent'} trip-end" onclick="openTripSummary()">Zakończ</button>
+        </div>`;
+}
+
+function startTrip() {
+    if (!listItems().length) return;
+    trip = { start: new Date().toISOString(), cart: [] };
+    saveToCloud();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast('Zakupy rozpoczęte');
+}
+
+function toggleCart(cat, name) {
+    if (!trip) return;
+    const k = itemKey(cat, name);
+    const i = trip.cart.indexOf(k);
+    if (i === -1) trip.cart.push(k); else trip.cart.splice(i, 1);
+    saveToCloud();
+    render();
+}
+
+function cancelTrip() {
+    if (!trip) return;
+    if (!confirm('Przerwać zakupy bez zapisywania? Lista zostanie taka, jak przed zakupami.')) return;
+    trip = null;
+    closeTripSummary();
+    saveToCloud();
+    render();
+    showToast('Zakupy przerwane');
+}
+
+function openTripSummary() {
+    if (!trip) return;
+    const all = listItems();
+    const cart = all.filter(e => e.inCart);
+    const miss = all.filter(e => !e.inCart);
+    const { cost, unpriced } = costOf(cart);
+    const mins = Math.max(1, Math.round((Date.now() - new Date(trip.start)) / 60000));
+    document.getElementById('tripSheetBody').innerHTML = `
+        <div class="ts-head">Podsumowanie zakupów<span>${new Date(trip.start).toLocaleDateString('pl-PL', { weekday: 'long', day: 'numeric', month: 'long' })} · ${fmtClock(trip.start)} · ${fmtTime(mins)}</span></div>
+        <div class="ts-stats">
+            <div><b>${cart.length}<small>/${all.length}</small></b><span>kupione</span></div>
+            <div><b>${cost > 0 ? '≈ ' + fmtZl(cost) : '—'}</b><span>szacunek${unpriced ? ` · ${unpriced} bez ceny` : ''}</span></div>
+        </div>
+        <label class="form-label">Kwota z paragonu <span class="form-hint-inline">opcjonalnie</span>
+            <span class="price-field"><input type="text" id="tripPaid" class="field" inputmode="decimal" placeholder="np. 312,40" autocomplete="off"><span>zł</span></span>
+        </label>
+        ${miss.length ? `
+            <div class="ts-miss">
+                <div class="ts-miss-head">Nie kupiono (${miss.length})</div>
+                <div class="chips">${miss.map(e => `<span class="chip" style="--c:${categoryColor(e.cat)}">${escapeHtml(e.item.name)}${qtyOf(e.item) > 1 ? ` <b class="chip-qty">×${qtyOf(e.item)}</b>` : ''}</span>`).join('')}</div>
+                <div class="form-hint">Zostaną na liście na następne zakupy.</div>
+            </div>` : '<div class="ts-all">Kupiono wszystko z listy.</div>'}
+        <div class="form-error" id="tripError"></div>`;
+    document.getElementById('tripBackdrop').classList.add('visible');
+    document.getElementById('tripSheet').classList.add('visible');
+}
+
+function closeTripSummary() {
+    document.getElementById('tripBackdrop').classList.remove('visible');
+    document.getElementById('tripSheet').classList.remove('visible');
+}
+
+function finishTrip() {
+    if (!trip) return;
+    const paidEl = document.getElementById('tripPaid');
+    const paid = parsePrice(paidEl.value);
+    if (Number.isNaN(paid)) { document.getElementById('tripError').textContent = 'Kwota powinna być liczbą, np. 312,40.'; paidEl.focus(); return; }
+
+    const all = listItems();
+    const cart = all.filter(e => e.inCart);
+    const miss = all.filter(e => !e.inCart);
+    if (!cart.length && !confirm('Nic nie jest w koszyku. Zakończyć zakupy bez zapisywania w historii?')) return;
+
+    const { cost } = costOf(cart);
+    if (cart.length) {
+        const entry = {
+            d: trip.start,
+            min: Math.max(1, Math.round((Date.now() - new Date(trip.start)) / 60000)),
+            n: cart.length,
+            of: all.length,
+            est: Math.round(cost * 100) / 100,
+            miss: miss.slice(0, 20).map(e => e.item.name)
+        };
+        if (paid) entry.paid = paid;
+        if (plannedDishes.length) entry.dishes = plannedDishes.map(d => d.name);
+        history.push(entry);
+        if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
+    }
+    // Kupione schodzą z listy i liczą się do „Często kupowane”
+    cart.forEach(({ item }) => { item.completed = true; bumpBought(item, 1); });
+    trip = null;
+    // Dania, do których wszystko kupiono, znikają z paska
+    plannedDishes = plannedDishes.filter(d => dishStatus(d.name).left > 0);
+
+    closeTripSummary();
+    saveToCloud();
+    render();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+    showToast(cart.length ? `✓ Zapisano zakupy: ${paid ? fmtPLN(paid) : cost > 0 ? '≈ ' + fmtZl(cost) : cart.length + ' produktów'}` : 'Zakupy zakończone');
+}
+
+// ===== Historia zakupów =====
+function openHistory() {
+    const body = document.getElementById('historyBody');
+    const amount = h => h.paid || h.est || 0;
+    if (!history.length) {
+        body.innerHTML = '<div class="ts-head">Historia zakupów</div><p class="muted-note">Jeszcze nic tu nie ma. Wpis pojawi się po pierwszych zakupach zakończonych przyciskiem „Zakończ”.</p>';
+    } else {
+        // Podsumowanie miesięcy
+        const months = {};
+        history.forEach(h => {
+            const k = h.d.slice(0, 7);
+            (months[k] = months[k] || { n: 0, sum: 0, approx: false }).n++;
+            months[k].sum += amount(h);
+            if (!h.paid) months[k].approx = true;
+        });
+        const monthName = k => new Date(k + '-01T12:00:00').toLocaleDateString('pl-PL', { month: 'long', year: 'numeric' });
+        const monthsHtml = Object.keys(months).sort().reverse().slice(0, 3).map(k => `
+            <div class="hm"><span>${monthName(k)}</span><b>${months[k].approx ? '≈ ' : ''}${fmtZl(months[k].sum)}</b><small>${months[k].n}× na zakupach</small></div>`).join('');
+        const rows = [...history].reverse().map(h => `
+            <li class="hr">
+                <div class="hr-top">
+                    <span class="hr-date">${new Date(h.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtClock(h.d)}</span>
+                    <b class="hr-sum">${h.paid ? fmtPLN(h.paid) : h.est ? '≈ ' + fmtZl(h.est) : '—'}</b>
+                </div>
+                <div class="hr-meta">${h.n}/${h.of} kupione${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
+                ${h.dishes && h.dishes.length ? `<div class="hr-line">Dania: ${h.dishes.map(escapeHtml).join(', ')}</div>` : ''}
+                ${h.miss && h.miss.length ? `<div class="hr-line hr-miss">Nie kupiono: ${h.miss.map(escapeHtml).join(', ')}</div>` : ''}
+            </li>`).join('');
+        body.innerHTML = `<div class="ts-head">Historia zakupów<span>ostatnie ${history.length} z maks. ${HISTORY_MAX}</span></div>
+            <div class="hms">${monthsHtml}</div>
+            <ul class="hrs">${rows}</ul>`;
+    }
+    document.getElementById('historyBackdrop').classList.add('visible');
+    document.getElementById('historySheet').classList.add('visible');
+    document.documentElement.classList.add('sheet-open');
+}
+
+function closeHistory() {
+    document.getElementById('historyBackdrop').classList.remove('visible');
+    document.getElementById('historySheet').classList.remove('visible');
+    document.documentElement.classList.remove('sheet-open');
 }
 
 // ===== Szczegóły przepisu (czas, porcje, kroki) =====
