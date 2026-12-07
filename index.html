@@ -249,6 +249,7 @@
         .sg-cat::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c, var(--muted)); flex-shrink: 0; }
         .sg-state { font-size: 0.72rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
         .sg-new { color: var(--accent); font-weight: 600; }
+        .ing-suggest { margin-top: -4px; background: var(--bg); }
         .sg-head { padding: 8px 10px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--faint); }
         .sg-count { font-size: 0.75rem; font-weight: 700; color: var(--faint); }
         .sg-new svg { width: 18px; height: 18px; }
@@ -1031,10 +1032,11 @@
                 <select id="newRecipeCategory" class="recipe-cat-select" aria-label="Kategoria przepisu"></select>
             </div>
             <div class="form-row">
-                <input type="text" id="recipeIngredientInput" class="field" list="globalIngredientsList" placeholder="Składnik…" onkeydown="if(event.key==='Enter'){event.preventDefault(); handleAddRecipeIngredient();}">
-                <datalist id="globalIngredientsList"></datalist>
+                <input type="text" id="recipeIngredientInput" class="field" placeholder="Składnik…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ingSuggestList">
                 <button type="button" onclick="handleAddRecipeIngredient()" class="btn">+ Składnik</button>
             </div>
+
+            <ul class="suggest ing-suggest" id="ingSuggestList" role="listbox"></ul>
 
             <div class="prompt" id="newItemCategoryPrompt">
                 <p id="newItemPromptLabel">Nowy produkt. Wybierz kategorię:</p>
@@ -1842,21 +1844,12 @@ function flashItem(cat, name) {
 // Listy wyboru kategorii i podpowiedzi składników przepisu
 function updateAllAutocompletes() {
     const globalCatSelect = document.getElementById('globalItemCategorySelect');
-    const recipeDatalist = document.getElementById('globalIngredientsList');
     const recipeCatSelect = document.getElementById('newItemCategorySelect');
 
     const cats = Object.keys(shoppingData);
     const catOptions = cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
     globalCatSelect.innerHTML = catOptions;
     recipeCatSelect.innerHTML = catOptions;
-
-    let opts = '';
-    cats.forEach(cat => {
-        normalizeItems(cat).forEach(item => {
-            opts += `<option value="${escapeHtml(`${item.name} [${cat}]`)}"></option>`;
-        });
-    });
-    recipeDatalist.innerHTML = opts;
 }
 
 // Przycisk "+" / Enter w wyszukiwarce
@@ -1950,6 +1943,83 @@ function cancelEditRecipe() {
     tempRecipeIngredients = [];
     renderTempIngredients();
 }
+
+// ===== Podpowiedzi składników w formularzu przepisu (działa też w Firefoksie na Androidzie) =====
+let ingSuggestions = [];
+let ingActive = -1;
+
+function renderIngSuggestions() {
+    const input = document.getElementById('recipeIngredientInput');
+    const list = document.getElementById('ingSuggestList');
+    const raw = input.value.trim();
+    const q = foldText(raw);
+    ingActive = -1;
+    if (!q) { hideIngSuggestions(); return; }
+    const inRecipe = new Set(tempRecipeIngredients.map(i => itemKey(i.category, i.name.toLowerCase())));
+    const items = allItems().filter(i => i.folded.includes(q));
+    items.sort((a, b) => {
+        const ap = a.folded.startsWith(q) ? 0 : 1, bp = b.folded.startsWith(q) ? 0 : 1;
+        return ap - bp || b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' });
+    });
+    ingSuggestions = items.slice(0, 8).map(i => ({ type: 'item', ...i }));
+    if (!items.some(i => i.folded === q)) ingSuggestions.push({ type: 'new', name: raw });
+    list.innerHTML = ingSuggestions.map((s, idx) => s.type === 'new'
+        ? `<li class="sg sg-new" role="option" data-idx="${idx}">${ICON_PLUS}<span class="sg-name">Nowy produkt „${escapeHtml(s.name)}”</span></li>`
+        : `<li class="sg" role="option" data-idx="${idx}">
+            <span class="sg-name">${highlight(s.name, q)}</span>
+            ${inRecipe.has(itemKey(s.cat, s.name.toLowerCase())) ? '<span class="sg-state">w przepisie · +1</span>' : ''}
+            <span class="sg-cat" style="--c:${categoryColor(s.cat)}">${escapeHtml(shortCategory(s.cat))}</span>
+        </li>`).join('');
+    list.classList.add('visible');
+    input.setAttribute('aria-expanded', 'true');
+}
+
+function hideIngSuggestions() {
+    ingSuggestions = [];
+    ingActive = -1;
+    document.getElementById('ingSuggestList').classList.remove('visible');
+    document.getElementById('recipeIngredientInput').setAttribute('aria-expanded', 'false');
+}
+
+function pickIngSuggestion(idx) {
+    const s = ingSuggestions[idx];
+    if (!s) return;
+    if (s.type === 'new') { hideIngSuggestions(); handleAddRecipeIngredient(); return; }
+    pushTempIngredient(s.cat, s.name);
+    document.getElementById('recipeIngredientInput').value = '';
+    cancelNewIngredientCategory();
+    renderTempIngredients();
+    hideIngSuggestions();
+}
+
+(function setupIngSuggest() {
+    const input = document.getElementById('recipeIngredientInput');
+    const list = document.getElementById('ingSuggestList');
+    input.addEventListener('input', () => { cancelNewIngredientCategory(); renderIngSuggestions(); });
+    input.addEventListener('focus', renderIngSuggestions);
+    input.addEventListener('blur', () => setTimeout(hideIngSuggestions, 150));
+    input.addEventListener('keydown', (e) => {
+        const rows = list.querySelectorAll('.sg');
+        if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+            if (!rows.length) return;
+            e.preventDefault();
+            ingActive = (ingActive + (e.key === 'ArrowDown' ? 1 : -1) + rows.length) % rows.length;
+            rows.forEach((r, i) => r.classList.toggle('active', i === ingActive));
+            rows[ingActive].scrollIntoView({ block: 'nearest' });
+        } else if (e.key === 'Escape') {
+            hideIngSuggestions();
+        } else if (e.key === 'Enter') {
+            e.preventDefault();
+            if (ingActive >= 0) pickIngSuggestion(ingActive);
+            else { hideIngSuggestions(); handleAddRecipeIngredient(); }
+        }
+    });
+    list.addEventListener('pointerdown', (e) => e.preventDefault());
+    list.addEventListener('click', (e) => {
+        const row = e.target.closest('.sg');
+        if (row) pickIngSuggestion(Number(row.dataset.idx));
+    });
+})();
 
 function handleAddRecipeIngredient() {
     const input = document.getElementById('recipeIngredientInput');
