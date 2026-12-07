@@ -325,7 +325,10 @@
             color: var(--accent);
         }
         .summary .sum-label { color: var(--muted); font-size: 1rem; }
-        .summary .sum-side { margin-left: auto; color: var(--faint); font-size: 0.82rem; font-weight: 600; }
+        .summary .sum-side { margin-left: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; text-align: right; }
+        .sum-cost { color: var(--text); font-size: 1.05rem; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; }
+        .sum-cost small { display: block; color: var(--faint); font-size: 0.72rem; font-weight: 600; letter-spacing: 0; }
+        .sum-done { color: var(--faint); font-size: 0.78rem; font-weight: 600; white-space: nowrap; }
         .summary.all-done b { color: var(--muted); font-size: 1.6rem; letter-spacing: -0.03em; }
         .progress {
             height: 4px;
@@ -448,6 +451,8 @@
         @media (hover: hover) { .step:not(:disabled):hover { background: var(--surface-2); color: var(--text); } }
         .step-val { min-width: 20px; text-align: center; font-weight: 700; font-size: 0.92rem; color: var(--muted); font-variant-numeric: tabular-nums; }
         .step-val.is-more { color: var(--accent); }
+        .item-label { display: flex; flex-direction: column; min-width: 0; }
+        .item-price { color: var(--faint); font-size: 0.78rem; font-weight: 600; margin-top: 1px; font-variant-numeric: tabular-nums; }
         .item-qty-done { margin-left: auto; color: var(--faint); font-size: 0.85rem; font-weight: 600; padding-right: 6px; }
 
         .item-tools { display: flex; align-items: center; gap: 0; padding-left: 2px; }
@@ -724,6 +729,19 @@
             .sheet.visible { transform: translate(-50%, -50%); opacity: 1; pointer-events: auto; }
         }
 
+        /* Okno edycji artykułu */
+        .item-form { display: flex; flex-direction: column; gap: 12px; padding: 4px 6px 4px; }
+        .item-form-head { font-weight: 800; font-size: 1.1rem; letter-spacing: -0.02em; }
+        .item-form-head span { display: block; font-size: 0.78rem; font-weight: 600; color: var(--faint); letter-spacing: 0; margin-top: 2px; }
+        .form-label { display: flex; flex-direction: column; gap: 6px; font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+        .form-label .field { width: 100%; }
+        .price-field { position: relative; display: block; }
+        .price-field span { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--faint); font-weight: 600; }
+        .price-field .field { padding-right: 40px; }
+        .form-hint { font-size: 0.8rem; color: var(--faint); margin-top: -4px; }
+        .form-error { font-size: 0.85rem; color: var(--danger); min-height: 0; }
+        .form-error:empty { display: none; }
+
         /* ===== Dymek z potwierdzeniem / Cofnij ===== */
         .toast {
             position: fixed;
@@ -887,6 +905,27 @@
         <span>Nowe zakupy<small>Skreśla wszystko i czyści listę dań</small></span>
     </button>
     <button type="button" class="btn btn-ghost sheet-cancel" onclick="closeMenu()">Zamknij</button>
+</div>
+
+<!-- Edycja artykułu: nazwa i cena -->
+<div class="sheet-backdrop" id="itemBackdrop" onclick="closeItemSheet()"></div>
+<div class="sheet" id="itemSheet" role="dialog" aria-label="Edycja artykułu">
+    <div class="sheet-grip"></div>
+    <form class="item-form" onsubmit="event.preventDefault(); saveItemSheet();">
+        <div class="item-form-head">Edycja artykułu <span id="itemSheetCat"></span></div>
+        <label class="form-label">Nazwa
+            <input type="text" id="itemNameInput" class="field" autocomplete="off">
+        </label>
+        <label class="form-label">Cena za 1 szt. / opakowanie
+            <span class="price-field"><input type="text" id="itemPriceInput" class="field" inputmode="decimal" placeholder="np. 4,99" autocomplete="off"><span>zł</span></span>
+        </label>
+        <div class="form-hint">Szacunkowa cena, np. z paragonu. Zostaw puste, jeśli nie wiesz.</div>
+        <div class="form-error" id="itemSheetError"></div>
+        <div class="form-row">
+            <button type="submit" class="btn btn-accent btn-grow">Zapisz</button>
+            <button type="button" class="btn btn-ghost" onclick="closeItemSheet()">Anuluj</button>
+        </div>
+    </form>
 </div>
 
 <div class="toast" id="toast" role="status" aria-live="polite">
@@ -1165,6 +1204,21 @@ function setQty(obj, q) {
 }
 const qtyLabel = (x) => qtyOf(x) > 1 ? ` ×${qtyOf(x)}` : '';
 
+// Szacunkowa cena za 1 szt./opakowanie (zł). Brak pola = cena nieznana.
+const PLN = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN' });
+const fmtPLN = (v) => PLN.format(v);
+const PLN_ROUND = new Intl.NumberFormat('pl-PL', { style: 'currency', currency: 'PLN', maximumFractionDigits: 0, minimumFractionDigits: 0 });
+function priceOf(x) {
+    const v = Number(x && x.price);
+    return Number.isFinite(v) && v > 0 ? v : null;
+}
+function parsePrice(text) {
+    const t = String(text || '').replace(/zł/gi, '').replace(/\s/g, '').replace(',', '.');
+    if (t === '') return null;
+    const v = Number(t);
+    return Number.isFinite(v) && v >= 0 ? Math.round(v * 100) / 100 : NaN;
+}
+
 // Tekst do argumentu onclick="fn('...')"
 function jsArg(text) {
     return escapeHtml(String(text).replace(/\\/g, '\\\\').replace(/'/g, "\\'"));
@@ -1224,7 +1278,7 @@ function closeMenu() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') closeMenu();
+    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); }
 });
 
 function openAddCategory() {
@@ -1823,7 +1877,7 @@ function startNewShopping() {
     if (!remaining && !plannedDishes.length) { alert(msg); return; }
     if (confirm(remaining ? msg : 'Nowe zakupy: wyczyścić listę dań?')) {
         Object.keys(shoppingData).forEach(cat => {
-            shoppingData[cat] = normalizeItems(cat).map(i => ({ name: i.name, completed: true }));
+            shoppingData[cat] = normalizeItems(cat).map(i => ({ ...i, completed: true })); // ilość i cena zostają
         });
         plannedDishes = [];
         sessionDone.clear();
@@ -1885,18 +1939,53 @@ function undoCross(category, name) {
     flashItem(category, name);
 }
 
+let editingItem = null; // { category, name }
+
 function editItem(category, index) {
-    const items = normalizeItems(category);
-    if (!items[index]) return;
-    let newName = prompt("Edytuj nazwę artykułu:", items[index].name);
-    if (newName !== null) {
-        newName = newName.trim();
-        if (newName !== "") {
-            items[index].name = newName;
-            saveToCloud();
-            render();
-        }
+    const item = normalizeItems(category)[index];
+    if (!item) return;
+    editingItem = { category, name: item.name };
+    document.getElementById('itemSheetCat').textContent = category;
+    document.getElementById('itemNameInput').value = item.name;
+    const p = priceOf(item);
+    document.getElementById('itemPriceInput').value = p ? String(p).replace('.', ',') : '';
+    document.getElementById('itemSheetError').textContent = '';
+    document.getElementById('itemBackdrop').classList.add('visible');
+    document.getElementById('itemSheet').classList.add('visible');
+    setTimeout(() => document.getElementById('itemPriceInput').focus(), 250);
+}
+
+function closeItemSheet() {
+    editingItem = null;
+    document.getElementById('itemBackdrop').classList.remove('visible');
+    document.getElementById('itemSheet').classList.remove('visible');
+}
+
+function saveItemSheet() {
+    if (!editingItem) return;
+    const items = normalizeItems(editingItem.category);
+    const item = items.find(i => i.name === editingItem.name);
+    if (!item) { closeItemSheet(); return; }
+    const err = document.getElementById('itemSheetError');
+    const newName = document.getElementById('itemNameInput').value.trim();
+    const price = parsePrice(document.getElementById('itemPriceInput').value);
+    if (!newName) { err.textContent = 'Podaj nazwę.'; return; }
+    if (Number.isNaN(price)) { err.textContent = 'Cena powinna być liczbą, np. 4,99.'; return; }
+    if (newName.toLowerCase() !== item.name.toLowerCase() && items.some(i => i.name.toLowerCase() === newName.toLowerCase())) {
+        err.textContent = 'W tej kategorii jest już artykuł o tej nazwie.'; return;
     }
+    const oldName = item.name;
+    item.name = newName;
+    if (price === null || price === 0) delete item.price; else item.price = price;
+    // Przepisy korzystające z tego artykułu dostają nową nazwę
+    if (oldName !== newName) {
+        Object.values(recipesData).forEach(ings => ings.forEach(ing => {
+            if (ing.category === editingItem.category && ing.name.toLowerCase() === oldName.toLowerCase()) ing.name = newName;
+        }));
+    }
+    closeItemSheet();
+    saveToCloud();
+    render();
 }
 
 function deleteItem(category, index) {
@@ -1943,11 +2032,13 @@ function itemRowHtml(category, item, index) {
             </li>`;
     }
     const q = qtyOf(item);
+    const price = priceOf(item);
+    const priceLine = price ? `<span class="item-price">${q > 1 ? `${q} × ${fmtPLN(price)} = ${fmtPLN(q * price)}` : fmtPLN(price)}</span>` : '';
     return `
         <li class="item" data-key="${key}">
             <button type="button" class="item-main" onclick="toggleItem('${cat}', ${index}, this)">
                 <span class="cb">${ICON_CHECK}</span>
-                <span class="item-text">${escapeHtml(item.name)}</span>
+                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${priceLine}</span>
             </button>
             <div class="stepper" role="group" aria-label="Ilość">
                 <button type="button" class="step" ${q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeQty('${cat}', ${index}, -1)">${ICON_MINUS}</button>
@@ -1955,7 +2046,7 @@ function itemRowHtml(category, item, index) {
                 <button type="button" class="step" aria-label="Więcej" onclick="changeQty('${cat}', ${index}, 1)">${ICON_PLUS}</button>
             </div>
             <div class="item-tools">
-                <button type="button" class="tool" title="Edytuj nazwę" aria-label="Edytuj nazwę" onclick="editItem('${cat}', ${index})">${ICON_EDIT}</button>
+                <button type="button" class="tool" title="Edytuj nazwę i cenę" aria-label="Edytuj nazwę i cenę" onclick="editItem('${cat}', ${index})">${ICON_EDIT}</button>
                 <button type="button" class="tool del" title="Usuń artykuł" aria-label="Usuń artykuł" onclick="deleteItem('${cat}', ${index})">${ICON_X}</button>
             </div>
         </li>`;
@@ -2050,7 +2141,17 @@ function renderSummary(remaining) {
         return;
     }
     summary.className = 'summary';
-    summary.innerHTML = `<b>${remaining}</b><span class="sum-label">do kupienia</span>${done ? `<span class="sum-side">${done} z ${done + remaining} w koszyku</span>` : ''}`;
+    let cost = 0, unpriced = 0;
+    Object.keys(shoppingData).forEach(cat => normalizeItems(cat).forEach(i => {
+        if (i.completed) return;
+        const p = priceOf(i);
+        if (p) cost += p * qtyOf(i); else unpriced++;
+    }));
+    const costHtml = cost > 0
+        ? `<span class="sum-cost" title="Szacunek wg cen zapisanych przy artykułach${unpriced ? `; ${unpriced} bez ceny` : ''}">≈ ${PLN_ROUND.format(Math.round(cost))}${unpriced ? `<small> +${unpriced} bez ceny</small>` : ''}</span>`
+        : '';
+    const doneHtml = done ? `<span class="sum-done">${done} z ${done + remaining} w koszyku</span>` : '';
+    summary.innerHTML = `<b>${remaining}</b><span class="sum-label">do kupienia</span>${costHtml || doneHtml ? `<span class="sum-side">${costHtml}${doneHtml}</span>` : ''}`;
     progress.hidden = done === 0;
     document.getElementById('progressBar').style.width = `${Math.round(done / (done + remaining) * 100)}%`;
 }
