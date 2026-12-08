@@ -356,6 +356,8 @@
         .trip-start { width: 100%; gap: 10px; display: flex; align-items: center; justify-content: center; }
         .trip-start svg { width: 20px; height: 20px; }
         .mode-hint { margin: 0; color: var(--faint); font-size: 0.88rem; }
+        .recipe-form.staples-mode .rf-recipe-only { display: none; }
+
         .trip-bar {
             display: flex;
             align-items: center;
@@ -603,7 +605,23 @@
         .view-recipes .progress,
         .view-recipes .list,
         .view-recipes .add-cat,
-        .view-recipes .planned { display: none; }
+        .view-recipes .planned,
+        .view-staples .summary,
+        .view-staples .progress,
+        .view-staples .mode-bar,
+        .view-staples .list,
+        .view-staples .add-cat,
+        .view-staples .planned { display: none; }
+        .staples { display: none; margin-top: 10px; }
+        .staples.open { display: block; animation: fadeIn 0.18s ease-out; }
+        .staples-sub { margin: -4px 2px 12px; color: var(--faint); font-size: 0.88rem; }
+        .staples-pick { background: var(--surface); border-radius: 18px; padding: 6px 10px 12px; }
+        .staples-pick .as-list { overflow: visible; }
+        .staples-go { position: sticky; bottom: calc(76px + env(safe-area-inset-bottom)); z-index: 2; margin-top: 12px; }
+        .staples-go .btn { width: 100%; box-shadow: 0 6px 18px rgba(0,0,0,0.45); }
+        .staples-edit { display: block; margin: 14px auto 0; }
+        .staples.editing .staples-pick, .staples.editing .staples-go, .staples.editing .staples-edit, .staples.editing .staples-sub { display: none; }
+        @media (min-width: 760px) { .staples-go { bottom: 12px; } }
 
         /* Dania dodane do zakupów */
         .planned { margin: 18px 0 0; }
@@ -848,6 +866,9 @@
         .as-list { list-style: none; margin: 0; padding: 0 2px; overflow-y: auto; overscroll-behavior: contain; }
         .as-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 6px; border-bottom: 1px solid var(--line); text-align: left; font-size: 1rem; }
         .as-list li:last-child .as-row { border-bottom: 0; }
+        .as-cat { display: flex; align-items: center; gap: 8px; padding: 14px 6px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+        .as-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+        .as-cat:first-child { padding-top: 2px; }
         .as-row.on .cb { background: var(--accent); border-color: var(--accent); }
         .as-row.on .cb svg { opacity: 1; transform: scale(1); }
         .as-row:active .cb { transform: scale(0.9); }
@@ -986,6 +1007,10 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 6h11M10 12h11M10 18h11"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>
                 <span>Lista</span>
             </button>
+            <button type="button" class="nav-btn" id="navStaples" onclick="setView(currentView() === 'staples' ? 'list' : 'staples')">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2.5l4 4-4 4"/><path d="M3 11.5v-1a4 4 0 0 1 4-4h14"/><path d="M7 21.5l-4-4 4-4"/><path d="M21 12.5v1a4 4 0 0 1-4 4H3"/></svg>
+                <span>Stałe</span>
+            </button>
             <button type="button" class="nav-btn" id="navRecipes" onclick="toggleRecipesSection()">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
                 <span>Przepisy</span>
@@ -1044,7 +1069,8 @@
 
         <div class="recipe-form">
             <h3 id="recipeFormHeader">Nowy przepis</h3>
-            <div class="form-row">
+            <p class="form-hint" id="staplesHint" hidden>Dodaj produkty kupowane za każdym razem, ustaw ilości i zapisz.</p>
+            <div class="form-row rf-recipe-only">
                 <input type="text" id="newRecipeName" class="field" placeholder="Nazwa dania, np. Spaghetti Carbonara">
                 <select id="newRecipeCategory" class="recipe-cat-select" aria-label="Kategoria przepisu"></select>
             </div>
@@ -1067,7 +1093,7 @@
 
             <ul class="temp-list" id="tempIngredientsList"></ul>
 
-            <div class="form-row">
+            <div class="form-row rf-recipe-only">
                 <label class="form-label small-field">Czas (min)
                     <input type="number" id="newRecipeTime" class="field" inputmode="numeric" min="1" placeholder="np. 30">
                 </label>
@@ -1075,13 +1101,13 @@
                     <input type="number" id="newRecipeServings" class="field" inputmode="numeric" min="1" placeholder="np. 5">
                 </label>
             </div>
-            <label class="form-label">Sposób przygotowania <span class="form-hint-inline">każdy krok w nowej linii</span>
+            <label class="form-label rf-recipe-only">Sposób przygotowania <span class="form-hint-inline">każdy krok w nowej linii</span>
                 <textarea id="newRecipeSteps" class="field" rows="5" placeholder="Ugotuj makaron…&#10;Podsmaż mięso…"></textarea>
             </label>
-            <label class="form-label">Z domu (przyprawy, dodatki)
+            <label class="form-label rf-recipe-only">Z domu (przyprawy, dodatki)
                 <input type="text" id="newRecipeExtras" class="field" placeholder="np. sól, pieprz, olej" autocomplete="off">
             </label>
-            <label class="form-label">Wskazówka
+            <label class="form-label rf-recipe-only">Wskazówka
                 <textarea id="newRecipeTip" class="field" rows="2" placeholder="Opcjonalnie"></textarea>
             </label>
 
@@ -1090,6 +1116,14 @@
                 <button type="button" onclick="cancelEditRecipe()" id="cancelEditBtn" class="btn btn-ghost" style="display: none;">Anuluj edycję</button>
             </div>
         </div>
+    </section>
+
+    <!-- Stałe zakupy -->
+    <section class="staples" id="staplesSection">
+        <div class="section-head"><h2>Stałe zakupy</h2></div>
+        <p class="staples-sub">Produkty kupowane za każdym razem. Odznacz to, czego tym razem nie trzeba, i dodaj resztę na listę.</p>
+        <div id="staplesBody"></div>
+        <div id="staplesEditHost"></div>
     </section>
 
     <!-- Lista zakupów -->
@@ -1454,6 +1488,8 @@ let history = [];       // Historia zakupów (najnowsze na końcu), maks. HISTOR
 const HISTORY_MAX = 100;
 const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko'];
 const RECIPE_OTHER = 'Inne';
+// Stałe zakupy trzymamy jako ukryty „przepis” — zmiana nazwy produktu aktualizuje je razem z przepisami
+const STAPLES = '★ Stałe zakupy';
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
 let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | popular | longago
@@ -1532,14 +1568,21 @@ function updateStatus(text, type) {
 function isRecipesView() {
     return document.body.classList.contains('view-recipes');
 }
+function currentView() {
+    return isRecipesView() ? 'recipes' : document.body.classList.contains('view-staples') ? 'staples' : 'list';
+}
 
 // Przełącza zakładkę (lista / przepisy) i zaczyna ją od góry, bez animowanego przewijania
 function setView(view) {
-    const recipes = view === 'recipes';
+    const recipes = view === 'recipes', staples = view === 'staples';
     document.body.classList.toggle('view-recipes', recipes);
+    document.body.classList.toggle('view-staples', staples);
     document.getElementById('recipesSection').classList.toggle('open', recipes);
+    document.getElementById('staplesSection').classList.toggle('open', staples);
     document.getElementById('navRecipes').classList.toggle('active', recipes);
-    document.getElementById('navList').classList.toggle('active', !recipes);
+    document.getElementById('navStaples').classList.toggle('active', staples);
+    document.getElementById('navList').classList.toggle('active', !recipes && !staples);
+    if (staples) { staplesOverride.clear(); renderStaples(); }
     window.scrollTo(0, 0);
 }
 
@@ -1549,7 +1592,7 @@ function toggleRecipesSection() {
 
 function showList() {
     // Ponowne dotknięcie aktywnej zakładki przewija do góry
-    if (!isRecipesView()) window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (currentView() === 'list') window.scrollTo({ top: 0, behavior: 'smooth' });
     else setView('list');
 }
 
@@ -2133,6 +2176,7 @@ function cancelGlobalItem() {
 
 // ===== Przepisy =====
 function editRecipe(recipeName) {
+    setStaplesMode(recipeName === STAPLES);
     editingRecipeName = recipeName;
     tempRecipeIngredients = JSON.parse(JSON.stringify(recipesData[recipeName] || []));
 
@@ -2140,16 +2184,104 @@ function editRecipe(recipeName) {
     const rc = recipeCategoryOf(recipeName);
     document.getElementById('newRecipeCategory').value = rc === RECIPE_OTHER ? DEFAULT_RECIPE_CATEGORY : rc;
     fillRecipeDetailsForm(recipeMeta[recipeName] || {});
-    document.getElementById('recipeFormHeader').textContent = `Edycja: ${recipeName}`;
-    document.getElementById('saveRecipeBtn').textContent = 'Zapisz zmiany';
+    document.getElementById('recipeFormHeader').textContent = recipeName === STAPLES ? 'Stałe zakupy' : `Edycja: ${recipeName}`;
+    document.getElementById('saveRecipeBtn').textContent = recipeName === STAPLES ? 'Zapisz stałe zakupy' : 'Zapisz zmiany';
     document.getElementById('cancelEditBtn').style.display = '';
 
     renderTempIngredients();
-    if (!isRecipesView()) setView('recipes');
+    if (recipeName === STAPLES) { if (currentView() !== 'staples') setView('staples'); }
+    else if (!isRecipesView()) setView('recipes');
     document.querySelector('.recipe-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+function setStaplesMode(on) {
+    const form = document.querySelector('.recipe-form');
+    form.classList.toggle('staples-mode', on);
+    document.getElementById('staplesHint').hidden = !on;
+    // Formularz przepisu na czas edycji przenosimy do zakładki „Stałe”
+    (on ? document.getElementById('staplesEditHost') : document.getElementById('recipesSection')).appendChild(form);
+    document.getElementById('staplesSection').classList.toggle('editing', on);
+}
+
+// Edycja stałych zakupów; za pierwszym razem podpowiadamy najczęściej kupowane produkty
+function editStaples() {
+    const fresh = !recipesData[STAPLES];
+    editRecipe(STAPLES);
+    if (fresh) {
+        tempRecipeIngredients = allItems().filter(i => i.bought > 0)
+            .sort((a, b) => b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }))
+            .slice(0, 12)
+            .map(i => ({ category: i.cat, name: i.name }));
+        tempRecipeIngredients = sortByStore(tempRecipeIngredients);
+        renderTempIngredients();
+        if (tempRecipeIngredients.length) showToast('Podpowiedź: najczęściej kupowane. Usuń zbędne i zapisz.');
+    }
+}
+
+// Kolejność jak na liście: kategorie (alejki sklepu), potem produkty w kategorii
+function sortByStore(ings) {
+    const cats = Object.keys(shoppingData);
+    const pos = ing => {
+        const c = cats.indexOf(ing.category);
+        const i = (shoppingData[ing.category] || []).findIndex(it => it && it.name && it.name.toLowerCase() === ing.name.toLowerCase());
+        return [c === -1 ? 1e6 : c, i === -1 ? 1e6 : i];
+    };
+    return ings.slice().sort((a, b) => { const pa = pos(a), pb = pos(b); return pa[0] - pb[0] || pa[1] - pb[1]; });
+}
+
+// --- Zakładka „Stałe” ---
+const staplesOverride = new Map(); // ręczne (od)znaczenia w zakładce, do czasu dodania
+const ingKey = ing => ing.category + '\u241F' + ing.name.toLowerCase();
+function defaultSel(ing) {
+    const it = findItem(ing.category, ing.name);
+    if (it && !it.completed) return true;
+    return !(it && (it.home || 0) >= HOME_AFTER);
+}
+function staplesSel() {
+    // Produkt, który już jest na liście, domyślnie pomijamy (żeby nie podwajać ilości)
+    return (recipesData[STAPLES] || []).map(ing => {
+        if (staplesOverride.has(ingKey(ing))) return staplesOverride.get(ingKey(ing));
+        const it = findItem(ing.category, ing.name);
+        return it && !it.completed ? false : defaultSel(ing);
+    });
+}
+
+function renderStaples() {
+    if (currentView() !== 'staples') return;
+    const body = document.getElementById('staplesBody');
+    const ings = recipesData[STAPLES];
+    if (!ings || !ings.length) {
+        body.innerHTML = `<div class="staples-pick"><p class="muted-note">Nie ma jeszcze stałych zakupów. Utwórz listę — na start podpowiem najczęściej kupowane produkty.</p></div>
+            <div class="staples-go"><button type="button" class="btn btn-accent" onclick="editStaples()">Utwórz listę stałych zakupów</button></div>`;
+        return;
+    }
+    const sorted = sortByStore(ings);
+    if (!sameJSON(sorted, ings)) recipesData[STAPLES] = sorted;
+    const sel = staplesSel();
+    const n = sel.filter(Boolean).length;
+    body.innerHTML = `
+        <div class="staples-pick"><ul class="as-list">${ingRowsHtml(STAPLES, sel, 'toggleStaple')}</ul></div>
+        <div class="staples-go"><button type="button" class="btn btn-accent" onclick="addStaples()" ${n ? '' : 'disabled'}>${n ? `Dodaj ${n} ${plProdukt(n)} do listy` : ings.every(ing => { const it = findItem(ing.category, ing.name); return it && !it.completed; }) ? 'Wszystko jest już na liście' : 'Nic nie zaznaczono'}</button></div>
+        <button type="button" class="link-btn staples-edit" onclick="editStaples()">Edytuj stałe zakupy</button>`;
+}
+
+function toggleStaple(i) {
+    const ing = recipesData[STAPLES][i];
+    if (!ing) return;
+    const sel = staplesSel();
+    staplesOverride.set(ingKey(ing), !sel[i]);
+    renderStaples();
+}
+
+function addStaples() {
+    const sel = staplesSel();
+    if (!sel.some(Boolean)) return;
+    staplesOverride.clear();
+    addToShopping(STAPLES, sel);
+}
+
 function cancelEditRecipe() {
+    setStaplesMode(false);
     editingRecipeName = null;
     document.getElementById('newRecipeName').value = '';
     document.getElementById('newRecipeCategory').value = recipeFilter !== 'all' && RECIPE_CATEGORIES.includes(recipeFilter) ? recipeFilter : DEFAULT_RECIPE_CATEGORY;
@@ -2339,6 +2471,14 @@ function saveNewRecipe() {
         alert("Podaj nazwę przepisu!");
         return;
     }
+    if (recipeName === STAPLES && tempRecipeIngredients.length === 0) {
+        delete recipesData[STAPLES];
+        cancelEditRecipe();
+        saveToCloud();
+        render();
+        showToast('Lista stałych zakupów jest pusta');
+        return;
+    }
     if (tempRecipeIngredients.length === 0) {
         alert("Dodaj przynajmniej jeden składnik do przepisu!");
         return;
@@ -2366,13 +2506,14 @@ function saveNewRecipe() {
         }
     });
 
-    recipesData[recipeName] = tempRecipeIngredients.map(({ price, ...ing }) => ing);
-    recipeMeta[recipeName] = readRecipeDetailsForm(prevMeta, recipesData[recipeName]);
+    recipesData[recipeName] = (recipeName === STAPLES ? sortByStore(tempRecipeIngredients) : tempRecipeIngredients).map(({ price, ...ing }) => ing);
+    if (recipeName !== STAPLES) recipeMeta[recipeName] = readRecipeDetailsForm(prevMeta, recipesData[recipeName]);
 
     cancelEditRecipe();
     saveToCloud();
     render();
-    showToast(`✓ Zapisano przepis: ${recipeName}`);
+    if (recipeName === STAPLES) { window.scrollTo(0, 0); showToast('✓ Zapisano stałe zakupy'); }
+    else showToast(`✓ Zapisano przepis: ${recipeName}`);
 }
 
 function deleteRecipe(recipeName) {
@@ -2400,11 +2541,7 @@ function openAddSheet(recipeName) {
     const ings = recipesData[recipeName];
     if (!ings || !ings.length) { addToShopping(recipeName, []); return; }
     addSheetRecipe = recipeName;
-    addSel = ings.map(ing => {
-        const it = findItem(ing.category, ing.name);
-        if (it && !it.completed) return true;
-        return !(it && (it.home || 0) >= HOME_AFTER);
-    });
+    addSel = ings.map(defaultSel);
     renderAddSheet();
     document.getElementById('addSheetList').scrollTop = 0;
     document.getElementById('addBackdrop').classList.add('visible');
@@ -2417,26 +2554,37 @@ function renderAddSheet() {
     const ings = recipesData[name] || [];
     const amounts = (recipeMeta[name] || {}).amounts || {};
     document.getElementById('addSheetHead').innerHTML = `Co dodać do zakupów?<span>${escapeHtml(name)} · odznacz to, co masz w domu</span>`;
-    document.getElementById('addSheetList').innerHTML = ings.map((ing, i) => {
+    document.getElementById('addSheetList').innerHTML = ingRowsHtml(name, addSel, 'toggleAddSel');
+    const n = addSel.filter(Boolean).length;
+    document.getElementById('addSheetGo').textContent = n ? `Dodaj ${n} ${plProdukt(n)}` : 'Dodaj samo danie';
+}
+
+// Wiersze składników z kółkami (okienko przepisu i zakładka „Stałe”)
+function ingRowsHtml(name, sel, toggleFn) {
+    const ings = recipesData[name] || [];
+    const amounts = (recipeMeta[name] || {}).amounts || {};
+    const st = name === STAPLES;
+    return ings.map((ing, i) => {
         const it = findItem(ing.category, ing.name);
-        const on = addSel[i];
+        const on = sel[i];
         const q = qtyOf(ing);
         let note = '', cls = '';
         if (it && !it.completed) {
             cls = 'list';
-            note = on ? `na liście ×${qtyOf(it)} → ×${Math.min(MAX_QTY, qtyOf(it) + q)}` : `na liście ×${qtyOf(it)}`;
+            note = on ? `na liście ×${qtyOf(it)} → ×${Math.min(MAX_QTY, qtyOf(it) + q)}` : st ? `już na liście${qtyOf(it) > 1 ? ` ×${qtyOf(it)}` : ''}` : `na liście ×${qtyOf(it)}`;
         } else if (!on) {
-            note = it && (it.home || 0) >= HOME_AFTER ? 'zwykle w domu' : 'w domu';
+            const usual = it && (it.home || 0) >= HOME_AFTER;
+            note = st ? (usual ? 'zwykle pomijane' : 'pomiń') : (usual ? 'zwykle w domu' : 'w domu');
         }
         const sub = [q > 1 ? `×${q}` : '', amounts[ing.name] || ''].filter(Boolean).join(' · ');
-        return `<li><button type="button" class="as-row ${on ? 'on' : ''}" onclick="toggleAddSel(${i})" aria-pressed="${on}">
+        const head = st && (i === 0 || ings[i - 1].category !== ing.category)
+            ? `<li class="as-cat" style="--c:${categoryColor(ing.category)}">${escapeHtml(ing.category)}</li>` : '';
+        return `${head}<li><button type="button" class="as-row ${on ? 'on' : ''}" onclick="${toggleFn}(${i})" aria-pressed="${on}">
             <span class="cb">${ICON_CHECK}</span>
             <span class="as-text"><span class="as-name">${escapeHtml(ing.name)}</span>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>
             ${note ? `<span class="as-note ${cls}">${note}</span>` : ''}
         </button></li>`;
     }).join('');
-    const n = addSel.filter(Boolean).length;
-    document.getElementById('addSheetGo').textContent = n ? `Dodaj ${n} ${plProdukt(n)}` : 'Dodaj samo danie';
 }
 
 function toggleAddSel(i) {
@@ -2498,7 +2646,7 @@ function addToShopping(recipeName, selected) {
         added++;
     });
 
-    if (!plannedDishes.some(d => d.name === recipeName)) {
+    if (recipeName !== STAPLES && !plannedDishes.some(d => d.name === recipeName)) {
         plannedDishes.push({ name: recipeName });
         // Statystyka: liczymy raz na zakupy (ponowne dodanie tego samego dania to tylko większa porcja)
         const m = recipeMeta[recipeName] = recipeMeta[recipeName] || {};
@@ -2508,7 +2656,7 @@ function addToShopping(recipeName, selected) {
 
     saveToCloud();
     render();
-    showToast(`✓ ${recipeName}: ${added} skł. dodano${atHome ? ` · ${atHome} w domu` : ''}`);
+    showToast(`✓ ${recipeName === STAPLES ? 'Stałe zakupy' : recipeName}: ${added} ${recipeName === STAPLES ? 'dodano' : 'skł. dodano'}${atHome ? ` · ${atHome} ${recipeName === STAPLES ? 'pominięto' : 'w domu'}` : ''}`);
 }
 
 // Ile składników dania jest jeszcze do kupienia
@@ -2783,6 +2931,7 @@ function render() {
     updateAllAutocompletes();
     renderRecipes();
     renderTempIngredients();
+    renderStaples();
 
     const categories = Object.keys(shoppingData);
     let totalRemaining = 0;
@@ -2882,7 +3031,7 @@ function renderSummary() {
         if (!all.length) {
             summary.className = 'summary all-done';
             summary.innerHTML = '<b>Lista jest pusta</b>';
-            bar.innerHTML = '<p class="mode-hint">Dodaj produkty przez wyszukiwarkę albo z przepisów.</p>';
+            bar.innerHTML = '<p class="mode-hint">Dodaj produkty przez wyszukiwarkę, z przepisów albo ze stałych zakupów.</p>';
             return;
         }
         const { cost, unpriced } = costOf(all);
@@ -3225,7 +3374,7 @@ function renderRecipes() {
         sel.value = DEFAULT_RECIPE_CATEGORY;
     }
 
-    const names = sortRecipeNames(Object.keys(recipesData));
+    const names = sortRecipeNames(Object.keys(recipesData).filter(n => n !== STAPLES));
     const groups = [...RECIPE_CATEGORIES, RECIPE_OTHER].map(cat => ({ cat, names: names.filter(n => recipeCategoryOf(n) === cat) }));
     if (recipeFilter !== 'all' && !groups.some(g => g.cat === recipeFilter && g.names.length) && !RECIPE_CATEGORIES.includes(recipeFilter)) recipeFilter = 'all';
 
