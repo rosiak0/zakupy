@@ -866,6 +866,11 @@
         .as-list { list-style: none; margin: 0; padding: 0 2px; overflow-y: auto; overscroll-behavior: contain; }
         .as-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 6px; border-bottom: 1px solid var(--line); text-align: left; font-size: 1rem; }
         .as-list li:last-child .as-row { border-bottom: 0; }
+        .as-li { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+        .as-list .as-li:last-child { border-bottom: 0; }
+        .as-li .as-row { flex: 1; min-width: 0; border-bottom: 0; }
+        .as-li .stepper { background: var(--surface-2); margin-left: 4px; }
+        .as-li .step:not(:disabled):active { background: var(--line); }
         .as-cat { display: flex; align-items: center; gap: 8px; padding: 14px 6px 4px; font-size: 0.72rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
         .as-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
         .as-cat:first-child { padding-top: 2px; }
@@ -2265,6 +2270,15 @@ function renderStaples() {
         <button type="button" class="link-btn staples-edit" onclick="editStaples()">Edytuj stałe zakupy</button>`;
 }
 
+// Ilość w stałych zakupach (zapamiętywana na stałe, wspólna dla telefonów)
+function changeStapleQty(i, d) {
+    const ing = (recipesData[STAPLES] || [])[i];
+    if (!ing) return;
+    setQty(ing, qtyOf(ing) + d);
+    saveToCloud();
+    renderStaples();
+}
+
 function toggleStaple(i) {
     const ing = recipesData[STAPLES][i];
     if (!ing) return;
@@ -2576,14 +2590,19 @@ function ingRowsHtml(name, sel, toggleFn) {
             const usual = it && (it.home || 0) >= HOME_AFTER;
             note = st ? (usual ? 'zwykle pomijane' : 'pomiń') : (usual ? 'zwykle w domu' : 'w domu');
         }
-        const sub = [q > 1 ? `×${q}` : '', amounts[ing.name] || ''].filter(Boolean).join(' · ');
+        const sub = [!st && q > 1 ? `×${q}` : '', amounts[ing.name] || ''].filter(Boolean).join(' · ');
         const head = st && (i === 0 || ings[i - 1].category !== ing.category)
             ? `<li class="as-cat" style="--c:${categoryColor(ing.category)}">${escapeHtml(ing.category)}</li>` : '';
-        return `${head}<li><button type="button" class="as-row ${on ? 'on' : ''}" onclick="${toggleFn}(${i})" aria-pressed="${on}">
+        const stepper = st ? `<div class="stepper" role="group" aria-label="Ilość">
+                <button type="button" class="step" ${q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeStapleQty(${i}, -1)">${ICON_MINUS}</button>
+                <span class="step-val ${q > 1 ? 'is-more' : ''}" aria-live="polite">${q}</span>
+                <button type="button" class="step" aria-label="Więcej" onclick="changeStapleQty(${i}, 1)">${ICON_PLUS}</button>
+            </div>` : '';
+        return `${head}<li class="${st ? 'as-li' : ''}"><button type="button" class="as-row ${on ? 'on' : ''}" onclick="${toggleFn}(${i})" aria-pressed="${on}">
             <span class="cb">${ICON_CHECK}</span>
             <span class="as-text"><span class="as-name">${escapeHtml(ing.name)}</span>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>
             ${note ? `<span class="as-note ${cls}">${note}</span>` : ''}
-        </button></li>`;
+        </button>${stepper}</li>`;
     }).join('');
 }
 
