@@ -841,6 +841,23 @@
         }
         .rs-tip { margin-top: 20px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
         .rs-tip b { display: block; margin-bottom: 3px; color: var(--text); font-size: 0.8rem; }
+        /* Wybór składników przy dodawaniu przepisu */
+        #addBackdrop { z-index: 62; }
+        #addSheet { z-index: 63; display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; }
+        .as-head { padding: 4px 6px 10px; }
+        .as-list { list-style: none; margin: 0; padding: 0 2px; overflow-y: auto; overscroll-behavior: contain; }
+        .as-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 11px 6px; border-bottom: 1px solid var(--line); text-align: left; font-size: 1rem; }
+        .as-list li:last-child .as-row { border-bottom: 0; }
+        .as-row.on .cb { background: var(--accent); border-color: var(--accent); }
+        .as-row.on .cb svg { opacity: 1; transform: scale(1); }
+        .as-row:active .cb { transform: scale(0.9); }
+        .as-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+        .as-name { font-weight: 600; }
+        .as-row:not(.on) .as-name { color: var(--muted); }
+        .as-text small { font-size: 0.78rem; color: var(--faint); }
+        .as-note { flex-shrink: 0; font-size: 0.76rem; font-weight: 700; color: var(--faint); text-align: right; }
+        .as-note.list { color: var(--accent); }
+        .as-actions { padding: 12px 6px 0; border-top: 1px solid var(--line); margin-top: 4px; }
         .rs-actions { display: flex; gap: 8px; padding: 12px 20px 0; border-top: 1px solid var(--line); }
         @media (min-width: 760px) {
             .recipe-sheet { width: min(100% - 40px, 620px); max-height: 86vh; padding-bottom: 18px; }
@@ -1139,6 +1156,18 @@
     <div class="rs-actions" id="recipeSheetActions"></div>
 </div>
 
+<!-- Wybór składników przy dodawaniu przepisu -->
+<div class="sheet-backdrop" id="addBackdrop" onclick="closeAddSheet()"></div>
+<div class="sheet" id="addSheet" role="dialog" aria-modal="true" aria-label="Co dodać do zakupów?">
+    <div class="sheet-grip"></div>
+    <div class="item-form-head as-head" id="addSheetHead"></div>
+    <ul class="as-list" id="addSheetList"></ul>
+    <div class="form-row as-actions">
+        <button type="button" class="btn btn-accent btn-grow" id="addSheetGo" onclick="confirmAddSheet()"></button>
+        <button type="button" class="btn btn-ghost" onclick="closeAddSheet()">Anuluj</button>
+    </div>
+</div>
+
 <!-- Podsumowanie zakupów -->
 <div class="sheet-backdrop" id="tripBackdrop" onclick="closeTripSummary()"></div>
 <div class="sheet" id="tripSheet" role="dialog" aria-label="Podsumowanie zakupów">
@@ -1423,7 +1452,7 @@ let recipeMeta = {};    // Dodatkowe dane przepisów: { [nazwa]: { category } } 
 let trip = null;        // Zakupy w toku: { start: ISO, cart: [itemKey] } — w chmurze, wspólne
 let history = [];       // Historia zakupów (najnowsze na końcu), maks. HISTORY_MAX wpisów
 const HISTORY_MAX = 100;
-const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko', 'Przekąski i kolacje'];
+const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko'];
 const RECIPE_OTHER = 'Inne';
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
@@ -1535,7 +1564,7 @@ function closeMenu() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
+    if (e.key === 'Escape') { if (addSheetRecipe) { closeAddSheet(); return; } closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
 });
 
 function openAddCategory() {
@@ -2359,15 +2388,98 @@ function deleteRecipe(recipeName) {
     }
 }
 
-function addToShopping(recipeName) {
+// ===== Dodawanie przepisu: wybór składników („co jest w domu”) =====
+// Licznik item.home: ile razy z rzędu składnik odznaczono jako „jest w domu”.
+// Od HOME_AFTER razy jest domyślnie odznaczony; zaznaczenie go zeruje.
+const HOME_AFTER = 2;
+let addSheetRecipe = null, addSel = [];
+const findItem = (cat, name) => (shoppingData[cat] || []).find(i => i && typeof i === 'object' && i.name.toLowerCase() === name.toLowerCase());
+const plProdukt = n => n === 1 ? 'produkt' : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14)) ? 'produkty' : 'produktów';
+
+function openAddSheet(recipeName) {
+    const ings = recipesData[recipeName];
+    if (!ings || !ings.length) { addToShopping(recipeName, []); return; }
+    addSheetRecipe = recipeName;
+    addSel = ings.map(ing => {
+        const it = findItem(ing.category, ing.name);
+        if (it && !it.completed) return true;
+        return !(it && (it.home || 0) >= HOME_AFTER);
+    });
+    renderAddSheet();
+    document.getElementById('addSheetList').scrollTop = 0;
+    document.getElementById('addBackdrop').classList.add('visible');
+    document.getElementById('addSheet').classList.add('visible');
+    document.documentElement.classList.add('sheet-open');
+}
+
+function renderAddSheet() {
+    const name = addSheetRecipe;
+    const ings = recipesData[name] || [];
+    const amounts = (recipeMeta[name] || {}).amounts || {};
+    document.getElementById('addSheetHead').innerHTML = `Co dodać do zakupów?<span>${escapeHtml(name)} · odznacz to, co masz w domu</span>`;
+    document.getElementById('addSheetList').innerHTML = ings.map((ing, i) => {
+        const it = findItem(ing.category, ing.name);
+        const on = addSel[i];
+        const q = qtyOf(ing);
+        let note = '', cls = '';
+        if (it && !it.completed) {
+            cls = 'list';
+            note = on ? `na liście ×${qtyOf(it)} → ×${Math.min(MAX_QTY, qtyOf(it) + q)}` : `na liście ×${qtyOf(it)}`;
+        } else if (!on) {
+            note = it && (it.home || 0) >= HOME_AFTER ? 'zwykle w domu' : 'w domu';
+        }
+        const sub = [q > 1 ? `×${q}` : '', amounts[ing.name] || ''].filter(Boolean).join(' · ');
+        return `<li><button type="button" class="as-row ${on ? 'on' : ''}" onclick="toggleAddSel(${i})" aria-pressed="${on}">
+            <span class="cb">${ICON_CHECK}</span>
+            <span class="as-text"><span class="as-name">${escapeHtml(ing.name)}</span>${sub ? `<small>${escapeHtml(sub)}</small>` : ''}</span>
+            ${note ? `<span class="as-note ${cls}">${note}</span>` : ''}
+        </button></li>`;
+    }).join('');
+    const n = addSel.filter(Boolean).length;
+    document.getElementById('addSheetGo').textContent = n ? `Dodaj ${n} ${plProdukt(n)}` : 'Dodaj samo danie';
+}
+
+function toggleAddSel(i) {
+    addSel[i] = !addSel[i];
+    renderAddSheet();
+}
+
+function closeAddSheet() {
+    if (!addSheetRecipe) return;
+    addSheetRecipe = null;
+    document.getElementById('addBackdrop').classList.remove('visible');
+    document.getElementById('addSheet').classList.remove('visible');
+    if (!openRecipeName) document.documentElement.classList.remove('sheet-open');
+}
+
+function confirmAddSheet() {
+    const name = addSheetRecipe;
+    if (!name) return;
+    const sel = addSel.slice();
+    closeAddSheet();
+    addToShopping(name, sel);
+    if (openRecipeName === name) openRecipe(name);
+}
+
+// selected: tablica true/false dla kolejnych składników (brak = wszystkie)
+function addToShopping(recipeName, selected) {
     const ingredients = recipesData[recipeName];
     if (!ingredients) return;
 
-    let added = 0;
-    ingredients.forEach(ing => {
+    let added = 0, atHome = 0;
+    ingredients.forEach((ing, idx) => {
         const items = normalizeItems(ing.category);
         const existing = items.find(i => i.name.toLowerCase() === ing.name.toLowerCase());
         const q = qtyOf(ing);
+        const wanted = !selected || selected[idx] !== false;
+        if (!wanted) {
+            atHome++;
+            // Jest w domu: nie dodajemy, ale zapamiętujemy (tylko gdy nie ma go już na liście)
+            if (existing && existing.completed) existing.home = (existing.home || 0) + 1;
+            else if (!existing) items.push({ name: ing.name, completed: true, home: 1 });
+            return;
+        }
+        if (existing && existing.home) delete existing.home;
         if (existing) {
             if (existing.completed) {
                 // Artykułu nie było na liście: bierzemy ilość z przepisu
@@ -2396,7 +2508,7 @@ function addToShopping(recipeName) {
 
     saveToCloud();
     render();
-    showToast(`✓ ${recipeName}: ${added} skł. dodano do listy`);
+    showToast(`✓ ${recipeName}: ${added} skł. dodano${atHome ? ` · ${atHome} w domu` : ''}`);
 }
 
 // Ile składników dania jest jeszcze do kupienia
@@ -3061,7 +3173,7 @@ function openRecipe(name) {
         ${steps}
         ${m.tip ? `<div class="rs-tip"><b>Wskazówka</b>${escapeHtml(m.tip)}</div>` : ''}`;
     document.getElementById('recipeSheetActions').innerHTML = `
-        <button type="button" class="btn btn-accent btn-grow" onclick="addToShopping('${r}'); openRecipe('${r}');">+ Dodaj do zakupów</button>
+        <button type="button" class="btn btn-accent btn-grow" onclick="openAddSheet('${r}')">+ Dodaj do zakupów</button>
         <button type="button" class="btn" onclick="closeRecipe(); editRecipe('${r}');">Edytuj</button>`;
 
     const sheet = document.getElementById('recipeSheet');
@@ -3100,7 +3212,7 @@ function recipeCardHtml(rName) {
             ${recipeMetaLine(rName) || recipeStatsLine(rName) ? `<div class="recipe-meta">${recipeMetaLine(rName) ? `<span>${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</span>` : ''}${recipeStatsLine(rName) ? `<span class="recipe-stat" title="Ile razy dodano do zakupów · kiedy ostatnio">${ICON_CART}${escapeHtml(recipeStatsLine(rName))}</span>` : ''}</div>` : ''}
             ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
             <div class="chips">${chips}</div>
-            <button type="button" class="btn btn-soft" onclick="event.stopPropagation(); addToShopping('${r}')">+ Dodaj do zakupów</button>
+            <button type="button" class="btn btn-soft" onclick="event.stopPropagation(); openAddSheet('${r}')">+ Dodaj do zakupów</button>
         </article>`;
 }
 
