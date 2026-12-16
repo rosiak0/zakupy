@@ -21,8 +21,8 @@
             --line: #222226;
             --line-soft: #17171a;
             --text: #ededed;
-            --muted: #8a8a8f;
-            --faint: #5a5a60;
+            --muted: #a3a3ab;
+            --faint: #7f7f88;
             --accent: #efa98f;
             --accent-soft: rgba(239, 169, 143, 0.13);
             --accent-ink: #1f0f09;
@@ -42,6 +42,7 @@
             background: var(--bg);
             color: var(--text);
             font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", Roboto, sans-serif;
+            font-weight: 500;
             line-height: 1.45;
             padding: max(12px, env(safe-area-inset-top)) max(var(--pad), env(safe-area-inset-right)) calc(var(--nav-h) + 28px + env(safe-area-inset-bottom)) max(var(--pad), env(safe-area-inset-left));
         }
@@ -91,9 +92,12 @@
             color: var(--muted);
         }
         .status-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--faint); flex-shrink: 0; }
-        .status-text { display: none; }
-        .status.show-text { background: var(--surface); }
-        .status.show-text .status-text { display: inline; }
+        /* Sama kropka; tekst tylko przy błędzie, skracany, żeby nie wchodził na nawigację */
+        .status { min-width: 0; }
+        .status-text { display: none; overflow: hidden; text-overflow: ellipsis; }
+        .status-error { background: var(--surface); }
+        .status-error .status-text { display: block; }
+        .sheet-status .status { background: none; }
         .status-sync .status-dot { background: var(--ok); box-shadow: 0 0 8px rgba(74, 222, 128, 0.6); }
         .status-local .status-dot { background: var(--warn); }
         .status-error .status-dot { background: var(--danger); }
@@ -140,6 +144,7 @@
                 position: static;
                 padding: 0;
                 gap: 4px;
+                flex-shrink: 0;
                 background: none;
                 border: 0;
                 -webkit-backdrop-filter: none;
@@ -1003,9 +1008,9 @@
     <header class="topbar">
         <div class="topbar-left">
             <h1>Zakupy</h1>
-            <button type="button" id="syncStatus" class="status status-local" title="Łączenie…" onclick="this.classList.toggle('show-text')">
+            <span id="syncStatus" class="status status-local" role="status" title="Łączenie…">
                 <span class="status-dot"></span><span class="status-text">Łączenie…</span>
-            </button>
+            </span>
         </div>
         <nav class="nav" aria-label="Nawigacja">
             <button type="button" class="nav-btn active" id="navList" onclick="showList()">
@@ -1561,10 +1566,7 @@ function updateStatus(text, type) {
     const el = document.getElementById('syncStatus');
     el.querySelector('.status-text').textContent = text;
     el.title = text;
-    const showText = el.classList.contains('show-text');
-    el.className = `status status-${type}`;
-    // Błędy pokazujemy zawsze z tekstem, żeby nie umknęły na telefonie
-    if (showText || type === 'error') el.classList.add('show-text');
+    el.className = `status status-${type}`; // tekst widać tylko przy błędzie; pełny stan jest w menu „Więcej”
     const menuStatus = document.getElementById('menuStatus');
     if (menuStatus) menuStatus.innerHTML = `<span class="status status-${type}"><span class="status-dot"></span></span>${escapeHtml(text)}`;
 }
