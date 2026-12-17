@@ -119,7 +119,7 @@ export function applyChanges(doc, changes) {
                     const at = doc.history.findIndex(h => h.d === c.v.d);
                     if (at !== -1) doc.history[at] = c.v; else doc.history.push(c.v);
                     doc.history.sort((a, b) => a.d.localeCompare(b.d));
-                    if (doc.history.length > 100) doc.history = doc.history.slice(-100);
+                    if (doc.history.length > 250) doc.history = doc.history.slice(-250);
                 }
                 break;
         }

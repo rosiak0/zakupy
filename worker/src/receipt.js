@@ -5,7 +5,7 @@ const MAX_PHOTO = 6_000_000; // znaków base64
 const NO_THINKING = { chat_template_kwargs: { enable_thinking: false }, temperature: 0 }; // z „rozmyślaniem” przekracza limit czasu
 
 const READ_PROMPT = `To zdjęcie polskiego paragonu. Przepisz WSZYSTKIE pozycje po kolei, niczego nie pomijaj ani nie łącz powtarzających się pozycji.
-Zwróć wyłącznie JSON: {"items":[{"name":"nazwa dokładnie jak na paragonie","qty":ilość lub waga,"price":cena jednostkowa,"total":wartość przed opustem,"discount":kwota z linii OPUST pod tą pozycją jako liczba dodatnia lub 0}],"sum":SUMA PLN,"date":"RRRR-MM-DD albo null, gdy daty nie widać na zdjęciu"}
+Zwróć wyłącznie JSON: {"items":[{"name":"nazwa dokładnie jak na paragonie","qty":ilość lub waga,"price":cena jednostkowa,"total":wartość przed opustem,"discount":kwota z linii OPUST pod tą pozycją jako liczba dodatnia lub 0}],"sum":SUMA PLN,"date":"RRRR-MM-DD albo null, gdy daty nie widać na zdjęciu","store":"nazwa sieci sklepów, np. Biedronka, Lidl, Rossmann, albo null, gdy na zdjęciu nie widać nazwy sklepu ani firmy"}
 Liczby z kropką. Bez komentarzy i bez markdown.`;
 
 // Zwraca strumień SSE modelu bez zmian: telefon sam składa tekst i pokazuje postęp, a serwer nie zużywa czasu procesora

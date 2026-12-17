@@ -658,6 +658,51 @@
         .he-sum { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
         .he-add .suggest { position: static; box-shadow: none; }
         .he-add .sg { width: 100%; text-align: left; }
+        .seg { display: flex; gap: 4px; padding: 4px; margin-bottom: 14px; background: var(--surface); border-radius: 14px; }
+        .seg button { flex: 1; min-height: 40px; border-radius: 10px; text-align: center; font-weight: 700; color: var(--muted); }
+        .seg button.on { background: var(--surface-2); color: var(--text); }
+        .hr-kg { color: var(--faint); }
+        .ph-list { list-style: none; margin: 10px 0 0; padding: 0; }
+        .ph-none { padding: 12px 0; }
+        .ph-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 2px; border-bottom: 1px solid var(--line); }
+        .ph-name { flex: 1; min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+        .ph-list .ph-name::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 9px; border-radius: 50%; background: var(--c); vertical-align: middle; }
+        .ph-name small { display: block; color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+        .ph-val { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; white-space: nowrap; }
+        .ph-val small { color: var(--muted); font-size: 0.8rem; }
+        .ph-val .ph-up { color: var(--danger); }
+        .ph-val .ph-down { color: var(--ok); }
+        .ph-back { min-height: 44px; color: var(--accent); font-weight: 700; }
+        .ph-periods { display: flex; gap: 6px; margin: 4px 0 12px; }
+        .ph-periods button { flex: 1 1 auto; min-height: 40px; padding: 0 4px; border-radius: 12px; background: var(--surface); color: var(--muted); font-size: 0.82rem; font-weight: 700; text-align: center; white-space: nowrap; }
+        .ph-periods button.on { background: var(--accent-soft); color: var(--accent); }
+        .ph-dates { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+        .ph-dates .field { width: 100%; min-width: 0; }
+        .ph-card { padding: 14px; background: var(--surface); border-radius: 18px; }
+        .ph-read { display: flex; flex-direction: column; margin-bottom: 8px; }
+        .ph-read b { font-size: 1.5rem; font-weight: 800; line-height: 1.2; }
+        .ph-read span { color: var(--muted); font-size: 0.85rem; }
+        #phSvg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
+        #phSvg:focus:not(:focus-visible) { outline: none; }
+        #phSvg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+        #phSvg .g { stroke: var(--line); }
+        #phSvg .cross { stroke: var(--faint); }
+        #phSvg path { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+        #phSvg .paid { stroke: var(--accent); }
+        #phSvg .reg { stroke: var(--faint); stroke-dasharray: 2 5; }
+        #phSvg .dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2; }
+        #phSvg .reg-dot { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+        .ph-legend { display: flex; gap: 16px; margin-top: 6px; color: var(--muted); font-size: 0.8rem; }
+        .ph-legend span { display: flex; align-items: center; gap: 7px; }
+        .ph-legend i { width: 18px; border-top: 2px solid var(--accent); }
+        .ph-legend i.reg { border-top: 2px dashed var(--faint); }
+        .history .ph-stats { grid-template-columns: repeat(3, 1fr); margin: 12px 0; }
+        .ph-stats .hm { padding: 10px; }
+        .ph-stats .hm b { font-size: 1rem; }
+        .ph-head { margin-top: 18px; font-weight: 800; }
+        .ph-head small { color: var(--muted); font-weight: 500; font-size: 0.8rem; }
+        .ph-shops .ph-row.on .ph-name { color: var(--accent); }
+        select.field { width: 100%; }
         .he-scan { display: grid; gap: 4px; }
         .he-scan .btn { width: 100%; }
         .he-scan .link-btn { margin: 0 auto; }
@@ -1564,7 +1609,7 @@ let plannedDishes = []; // Dania dodane do zakupów: [{ name }] — zapisywane w
 let recipeMeta = {};    // Dodatkowe dane przepisów: { [nazwa]: { category } } — w chmurze
 let trip = null;        // Zakupy w toku: { start: ISO, cart: [itemKey] } — w chmurze, wspólne
 let history = [];       // Historia zakupów (najnowsze na końcu), maks. HISTORY_MAX wpisów
-const HISTORY_MAX = 100;
+const HISTORY_MAX = 250; // ok. 2 lat; ta sama liczba jest w worker/src/changes.js
 const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko'];
 const RECIPE_OTHER = 'Inne';
 // Stałe zakupy trzymamy jako ukryty „przepis” — zmiana nazwy produktu aktualizuje je razem z przepisami
@@ -3014,6 +3059,8 @@ function saveItemSheet() {
         Object.values(recipesData).forEach(ings => ings.forEach(ing => {
             if (ing.category === editingItem.category && ing.name.toLowerCase() === oldName.toLowerCase()) ing.name = newName;
         }));
+        // Historia cen idzie za produktem
+        history.forEach(h => ((h.items || {})[editingItem.category] || []).forEach(r => { if (r[0].toLowerCase() === oldName.toLowerCase()) r[0] = newName; }));
     }
     closeItemSheet();
     saveToCloud();
@@ -3488,6 +3535,7 @@ function openTripSummary() {
             <div><b>${cart.length}<small>/${all.length}</small></b><span>kupione</span></div>
             <div><b>${cost > 0 ? '≈ ' + fmtZl(cost) : '—'}</b><span>szacunek${unpriced ? ` · ${unpriced} bez ceny` : ''}</span></div>
         </div>
+        <label class="form-label">Sklep${shopSelectHtml('tripShop', lastShop())}</label>
         <label class="form-label">Kwota z paragonu <span class="form-hint-inline">opcjonalnie</span>
             <span class="price-field"><input type="text" id="tripPaid" class="field" inputmode="decimal" placeholder="np. 312,40" autocomplete="off"><span>zł</span></span>
         </label>
@@ -3534,6 +3582,8 @@ function finishTrip() {
         const subs = cart.filter(e => e.item.sub).map(e => ({ n: e.item.name, of: subNames(e.item) }));
         if (subs.length) entry.subs = subs;
         if (paid) entry.paid = paid;
+        const shop = document.getElementById('tripShop').value;
+        if (shop) entry.shop = shop;
         if (plannedDishes.length) entry.dishes = plannedDishes.map(d => d.name);
         history.push(entry);
         if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
@@ -3555,12 +3605,13 @@ function finishTrip() {
 function renderHistory() {
     if (currentView() !== 'history' || histEdit) return; // otwartej edycji nie nadpisujemy
     document.getElementById('historyTitle').textContent = 'Historia zakupów';
+    if (histTab === 'prices') { renderPrices(); return; }
     const open = new Set([...document.querySelectorAll('#historyBody .hr-items[open]')].map(el => el.dataset.d));
     const addBtn = `${scanButtonsHtml()}<button type="button" class="btn btn-soft" onclick="editHistory(null)">+ Dodaj zakupy ręcznie</button>`;
     const body = document.getElementById('historyBody');
     const amount = h => h.paid || h.est || 0;
     if (!history.length) {
-        body.innerHTML = `<p class="muted-note">Jeszcze nic tu nie ma. Wpis pojawi się po pierwszych zakupach zakończonych przyciskiem „Zakończ”.</p>${addBtn}`;
+        body.innerHTML = `${histTabsHtml()}<p class="muted-note">Jeszcze nic tu nie ma. Wpis pojawi się po pierwszych zakupach zakończonych przyciskiem „Zakończ”.</p>${addBtn}`;
     } else {
         // Podsumowanie miesięcy
         const months = {};
@@ -3579,13 +3630,13 @@ function renderHistory() {
                     <span class="hr-date">${new Date(h.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtClock(h.d)}</span>
                     <b class="hr-sum">${h.paid ? fmtPLN(h.paid) : h.est ? '≈ ' + fmtZl(h.est) : '—'}</b>
                 </div>
-                <div class="hr-meta">${h.man ? `${h.n} ${plProdukt(h.n)} · dodane ręcznie` : `${h.n}/${h.of} kupione`}${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
+                <div class="hr-meta">${h.shop ? `${escapeHtml(h.shop)} · ` : ''}${h.man ? `${h.n} ${plProdukt(h.n)} · dodane ręcznie` : `${h.n}/${h.of} kupione`}${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
                 ${h.dishes && h.dishes.length ? `<div class="hr-line">Dania: ${h.dishes.map(escapeHtml).join(', ')}</div>` : ''}
                 ${h.subs && h.subs.length ? `<div class="hr-line">Podmieniono: ${h.subs.map(x => `${escapeHtml(x.n)} zamiast: ${escapeHtml(x.of)}`).join('; ')}</div>` : ''}
                 ${h.miss && h.miss.length ? `<div class="hr-line hr-miss">Nie kupiono: ${h.miss.map(escapeHtml).join(', ')}</div>` : ''}
                 <div class="hr-foot">${historyItemsHtml(h, open.has(h.d))}<button type="button" class="hr-edit" onclick="editHistory('${jsArg(h.d)}')">Edytuj</button></div>
             </li>`).join('');
-        body.innerHTML = `<div class="hms">${monthsHtml}</div>${addBtn}
+        body.innerHTML = `${histTabsHtml()}<div class="hms">${monthsHtml}</div>${addBtn}
             <ul class="hrs">${rows}</ul>`;
     }
 }
@@ -3595,20 +3646,24 @@ function historyItemsHtml(h, open) {
     if (!h.items || !Object.keys(h.items).length) return '';
     return `<details class="hr-items" data-d="${escapeHtml(h.d)}" ${open ? 'open' : ''}><summary>Kupione produkty</summary>${Object.entries(h.items).map(([cat, list]) => `
         <div class="hr-cat" style="--c:${categoryColor(cat)}">${escapeHtml(cat)}</div>
-        ${list.map(([name, q, price, real]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}</span><span>${price ? (real ? '' : '≈ ') + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
+        ${list.map(([name, q, price, real, kg]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}${kg ? ` <small class="hr-kg">${fmtKg(kg)}</small>` : ''}</span><span>${price ? (real ? '' : '≈ ') + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
 }
 
 // ===== Edycja koszyka w historii =====
-// Wiersz w entry.items: [nazwa, ilość, cena za sztukę, 1 gdy cena jest wpisana ręcznie (nie szacunek)]
+// Wiersz w entry.items: [nazwa, ilość, cena za sztukę, 1 gdy cena jest prawdziwa (nie szacunek), waga w kg albo 0, zwykła cena za sztukę, gdy była promocja]
 let histEdit = null; // { d: data wpisu albo null (nowy), items: [{ c, n, q, p: tekst ceny, p0: tekst początkowy, real }], paid, upd }
+const fmtKg = kg => `${String(kg).replace('.', ',')} kg`;
 const priceText = p => p ? String(p).replace('.', ',') : '';
 
 function editHistory(d) {
     const h = d ? history.find(x => x.d === d) : null;
     if (d && !h) return;
     histEdit = {
-        d, date: new Date().toLocaleDateString('sv-SE'), paid: priceText(h && h.paid),
-        items: h && h.items ? Object.entries(h.items).flatMap(([c, list]) => list.map(([n, q, p, real]) => ({ c, n, q, p: priceText(p), p0: priceText(p), real: !!real }))) : [],
+        d, date: new Date().toLocaleDateString('sv-SE'), paid: priceText(h && h.paid), shop: h ? h.shop || '' : lastShop(),
+        items: h && h.items ? Object.entries(h.items).flatMap(([c, list]) => list.map(([n, q, p, real, kg, reg]) => {
+            const t = priceText(p && Math.round(p * 100) / 100);
+            return { c, n, q, p: t, p0: t, p1: t, unit: p || 0, real: !!real, kg: kg || 0, reg: reg || 0 };
+        })) : [],
         // Ceny ze starych zakupów nie powinny domyślnie zastępować nowszych
         upd: !d || d === history[history.length - 1].d
     };
@@ -3629,6 +3684,7 @@ function renderHistEdit() {
     document.getElementById('historyBody').innerHTML = `<div class="he">
         ${e.d ? '' : `<label class="form-label">Data zakupów<input type="date" class="field" value="${e.date}" max="${new Date().toLocaleDateString('sv-SE')}" onchange="histEdit.date = this.value"></label>`}
         ${scanButtonsHtml(e.items.length > 0)}
+        <label class="form-label">Sklep${shopSelectHtml('heShop', e.shop)}</label>
         <ul class="he-rows" id="heRows"></ul>
         <div class="he-add" id="heAdd">
             <input type="search" id="heSearch" class="field" style="width:100%" placeholder="Dodaj produkt…" aria-label="Dodaj produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest()">
@@ -3652,7 +3708,7 @@ function renderHeRows() {
     document.getElementById('heRows').innerHTML = histEdit.items.map((x, i) => `
         <li class="he-row">
             <div class="he-name" style="--c:${categoryColor(x.c)}"><span>${escapeHtml(x.n)}</span><button type="button" class="tool del" aria-label="Usuń ${escapeHtml(x.n)}" onclick="histEdit.items.splice(${i}, 1); histEdit.pick = null; renderHeRows()">${ICON_X}</button></div>
-            ${x.src ? `<div class="he-src"><span>${escapeHtml(x.src)}${x.kg ? ` · ${String(x.kg).replace('.', ',')} kg` : ''}${x.warn ? ' · <span class="he-warn">sprawdź cenę</span>' : findItem(x.c, x.n) ? '' : ' · spoza bazy'}</span><button type="button" onclick="pickHeProduct(${i})">${histEdit.pick === i ? 'Anuluj' : 'Zmień'}</button></div>` : ''}
+            ${!x.src && x.kg ? `<div class="he-src"><span>${fmtKg(x.kg)}</span></div>` : ''}${x.src ? `<div class="he-src"><span>${escapeHtml(x.src)}${x.kg ? ` · ${fmtKg(x.kg)}` : ''}${x.warn ? ' · <span class="he-warn">sprawdź cenę</span>' : findItem(x.c, x.n) ? '' : ' · spoza bazy'}</span><button type="button" onclick="pickHeProduct(${i})">${histEdit.pick === i ? 'Anuluj' : 'Zmień'}</button></div>` : ''}
             ${histEdit.pick === i ? `<div class="he-add"><input type="search" id="hePick" class="field" style="width:100%" placeholder="Co to za produkt?" aria-label="Wybierz produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest('hePick')"><ul class="suggest" id="hePickSuggest"></ul></div>` : ''}
             <div class="he-nums">
                 <div class="stepper" role="group" aria-label="Ilość">
@@ -3752,7 +3808,10 @@ function saveHistEdit() {
         e.items.forEach((x, i) => {
             const price = prices[i] || 0, real = price && (x.real || x.p !== x.p0);
             est += price * x.q;
-            (items[x.c] = items[x.c] || []).push(real ? [x.n, x.q, price, 1] : [x.n, x.q, price]);
+            const row = real ? [x.n, x.q, price, 1] : [x.n, x.q, price], reg = real && x.reg > price + 0.004 ? x.reg : 0;
+            if (real && (x.kg || reg)) row.push(x.kg || 0);
+            if (reg) row.push(reg);
+            (items[x.c] = items[x.c] || []).push(row);
         });
         // Dopisany produkt przestaje być „niekupiony”
         const miss = ((old && old.miss) || []).filter(n => !e.items.some(x => x.n.toLowerCase() === n.toLowerCase()));
@@ -3762,6 +3821,7 @@ function saveHistEdit() {
         if (entry.subs) entry.subs = entry.subs.filter(sb => e.items.some(x => x.n === sb.n));
     }
     if (paid) entry.paid = paid; else delete entry.paid;
+    if (e.shop) entry.shop = e.shop; else delete entry.shop;
 
     if (e.upd) e.items.forEach((x, i) => {
         const item = x.p !== x.p0 && prices[i] ? findItem(x.c, x.n) : null;
@@ -3784,6 +3844,258 @@ function saveHistEdit() {
     window.scrollTo(0, 0);
     showToast('✓ Zapisano zakupy');
 }
+
+// ===== Sklep =====
+// entry.shop = nazwa sieci (brak pola = nie podano)
+const SHOPS = ['Biedronka', 'Lidl', 'Kaufland', 'Auchan', 'Carrefour', 'Dino', 'Aldi', 'Netto', 'Żabka', 'Rossmann', 'Hebe'];
+const lastShop = () => (history[history.length - 1] || {}).shop || '';
+function shopNamed(text) {
+    const t = String(text || '').trim().slice(0, 30), f = foldText(t);
+    if (!f || f === 'null') return '';
+    return [...SHOPS, ...history.map(h => h.shop).filter(Boolean)].find(x => f.includes(foldText(x))) || t;
+}
+function shopSelectHtml(id, value) {
+    const names = [...new Set([...history.map(h => h.shop).filter(Boolean).reverse(), value, ...SHOPS])].filter(Boolean);
+    return `<select id="${id}" class="field" data-v="${escapeHtml(value)}" onchange="shopPicked(this)"><option value="">Nie podano</option>${names.map(n =>
+        `<option value="${escapeHtml(n)}" ${n === value ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('')}<option value="+">Inny sklep…</option></select>`;
+}
+function shopPicked(sel) {
+    if (sel.value === '+') {
+        const name = shopNamed(prompt('Nazwa sklepu:'));
+        if (name && ![...sel.options].some(o => o.value === name)) sel.add(new Option(name, name), 1);
+        sel.value = name || sel.dataset.v;
+    }
+    sel.dataset.v = sel.value;
+    if (sel.id === 'heShop' && histEdit) histEdit.shop = sel.value;
+}
+
+// ===== Historia cen =====
+// Tylko ceny prawdziwe (z paragonu albo wpisane ręcznie). Towar na wagę porównujemy ceną za kilogram.
+let histTab = 'trips';      // trips | prices
+let priceName = null;       // produkt otwarty na wykresie
+let pricePeriod = { k: 'all', from: '', to: '' };
+let priceShop = null;       // null = wszystkie sklepy
+let pricePick = -1;         // wskazany punkt wykresu
+const PRICE_PERIODS = [['3', '3 mies.'], ['6', '6 mies.'], ['12', 'Rok'], ['all', 'Wszystko'], ['own', 'Własny']];
+const localDay = d => new Date(d).toLocaleDateString('sv-SE');
+
+const histTabsHtml = () => `<div class="seg" role="group" aria-label="Widok historii">${[['trips', 'Zakupy'], ['prices', 'Ceny']].map(([k, t]) =>
+    `<button type="button" class="${histTab === k ? 'on' : ''}" aria-pressed="${histTab === k}" onclick="setHistTab('${k}')">${t}</button>`).join('')}</div>`;
+
+function setHistTab(k) {
+    histTab = k;
+    priceName = null;
+    renderHistory();
+    window.scrollTo(0, 0);
+}
+
+// Map: nazwa małymi literami → { name, cat, kg, pts: [{ d, p, reg, q }] } od najstarszych; p i reg za sztukę albo za kg
+function priceSeries() {
+    const out = new Map();
+    history.forEach(h => {
+        const day = new Map(); // ten sam produkt kilka razy na paragonie = jedna średnia cena
+        Object.entries(h.items || {}).forEach(([cat, list]) => list.forEach(([name, q, price, real, kg, reg]) => {
+            if (!real || !price) return;
+            const key = name.toLowerCase(), unit = `${key}␟${kg ? 'kg' : ''}`;
+            const x = day.get(unit) || { key, name, cat, kg: !!kg, size: 0, paid: 0, full: 0 };
+            x.size += q * (kg || 1);
+            x.paid += q * price;
+            x.full += q * Math.max(reg || 0, price);
+            day.set(unit, x);
+        }));
+        day.forEach(x => {
+            const s = out.get(x.key) || { pts: [] };
+            Object.assign(s, { name: x.name, cat: x.cat, kg: x.kg });
+            const r2 = v => Math.round(v * 100) / 100;
+            s.pts.push({ d: h.d, p: r2(x.paid / x.size), reg: r2(x.full / x.size), size: Math.round(x.size * 1000) / 1000, kg: x.kg, shop: h.shop || '' });
+            out.set(x.key, s);
+        });
+    });
+    // Ceny za kg i za sztukę nie dają się porównać: zostaje jednostka z ostatnich zakupów
+    out.forEach(s => { s.pts = s.pts.filter(p => p.kg === s.kg); });
+    return out;
+}
+
+const changeHtml = (now, before) => {
+    const diff = Math.round((now - before) * 100) / 100;
+    return diff === 0 ? '<small>bez zmian</small>' : `<small class="${diff > 0 ? 'ph-up' : 'ph-down'}">${diff > 0 ? '↑' : '↓'} ${fmtPLN(Math.abs(diff))}</small>`;
+};
+
+function renderPrices() {
+    const body = document.getElementById('historyBody'), all = priceSeries();
+    const s = priceName && all.get(priceName);
+    if (s) { renderPriceChart(s); return; }
+    priceName = null;
+    if (!all.size) {
+        body.innerHTML = `${histTabsHtml()}<p class="muted-note">Ceny pojawią się po zeskanowaniu pierwszego paragonu albo wpisaniu cen ręcznie w historii zakupów.</p>`;
+        return;
+    }
+    if (!document.getElementById('phList')) body.innerHTML = `${histTabsHtml()}
+        <input type="search" id="phSearch" class="field" style="width:100%" placeholder="Szukaj produktu…" aria-label="Szukaj produktu" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderPrices()">
+        <ul class="ph-list" id="phList"></ul>`;
+    const q = foldText(document.getElementById('phSearch').value.trim());
+    // Najpierw produkty, które mają już co porównywać
+    const rows = [...all.entries()].filter(([, x]) => foldText(x.name).includes(q))
+        .sort((a, b) => (b[1].pts.length > 1) - (a[1].pts.length > 1) || a[1].name.localeCompare(b[1].name, 'pl', { sensitivity: 'base' }));
+    document.getElementById('phList').innerHTML = rows.map(([key, x]) => {
+        const n = x.pts.length, last = x.pts[n - 1];
+        return `<li><button type="button" class="ph-row" style="--c:${categoryColor(x.cat)}" onclick="openPrice('${jsArg(key)}')"><span class="ph-name">${escapeHtml(x.name)}</span>
+            <span class="ph-val"><b>${fmtPLN(last.p)}${x.kg ? '/kg' : ''}</b>${n > 1 ? changeHtml(last.p, x.pts[n - 2].p) : '<small>1 zakup</small>'}</span></button></li>`;
+    }).join('') || '<li class="muted-note ph-none">Nie ma takiego produktu z ceną z paragonu.</li>';
+}
+
+function openPrice(key) {
+    priceName = key;
+    priceShop = null;
+    pricePick = -1;
+    renderPrices();
+    window.scrollTo(0, 0);
+}
+
+function closePrice() {
+    priceName = null;
+    renderPrices();
+    window.scrollTo(0, 0);
+}
+
+function setPriceShop(shop) {
+    priceShop = priceShop === shop ? null : shop;
+    pricePick = -1;
+    renderPrices();
+}
+
+// Porównanie sieci w wybranym okresie: od najniższej średniej
+function shopCompareHtml(pts, unit) {
+    const by = new Map();
+    pts.forEach(p => { if (p.shop) by.set(p.shop, [...(by.get(p.shop) || []), p]); });
+    if (by.size < 2) return '';
+    const rows = [...by.entries()].map(([shop, list]) => ({ shop, n: list.length, last: list[list.length - 1].p, avg: Math.round(list.reduce((a, p) => a + p.p, 0) / list.length * 100) / 100 })).sort((a, b) => a.avg - b.avg);
+    return `<div class="ph-head">Gdzie taniej <small>średnia w tym okresie</small></div><ul class="hrs ph-shops">${rows.map((x, i) => `<li><button type="button" class="ph-row ${priceShop === x.shop ? 'on' : ''}" aria-pressed="${priceShop === x.shop}" onclick="setPriceShop('${jsArg(x.shop)}')">
+        <span class="ph-name">${escapeHtml(x.shop)}<small>ostatnio ${fmtPLN(x.last)} · ${x.n === 1 ? '1 zakup' : `zakupy: ${x.n}`}</small></span>
+        <span class="ph-val"><b>${fmtPLN(x.avg)}${unit}</b>${x.avg === rows[0].avg ? '<small class="ph-down">najtaniej</small>' : `<small>+${fmtPLN(x.avg - rows[0].avg)}</small>`}</span></button></li>`).join('')}</ul>
+        ${priceShop === null ? '' : `<button type="button" class="link-btn" onclick="setPriceShop(null)">Pokaż wszystkie sklepy</button>`}`;
+}
+
+function setPricePeriod(k) {
+    if (k === 'own' && pricePeriod.k !== 'own') {
+        const r = priceRange();
+        pricePeriod = { k, from: r.from || localDay(history[0].d), to: r.to || localDay(Date.now()) };
+    } else pricePeriod.k = k;
+    pricePick = -1;
+    renderPrices();
+}
+
+function setPriceDate(which, value) {
+    pricePeriod[which] = value;
+    pricePick = -1;
+    renderPrices();
+}
+
+// Granice okresu jako RRRR-MM-DD (puste = bez granicy)
+function priceRange() {
+    if (pricePeriod.k === 'own') {
+        const { from, to } = pricePeriod;
+        return from && to && from > to ? { from: to, to: from } : { from, to };
+    }
+    if (pricePeriod.k === 'all') return { from: '', to: '' };
+    const d = new Date(), day = d.getDate();
+    d.setDate(1);
+    d.setMonth(d.getMonth() - Number(pricePeriod.k));
+    d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    return { from: localDay(d), to: localDay(Date.now()) };
+}
+
+let pricePts = [], priceXs = [];
+function renderPriceChart(s) {
+    const body = document.getElementById('historyBody'), r = priceRange(), unit = s.kg ? '/kg' : '';
+    const inPeriod = s.pts.filter(p => (!r.from || localDay(p.d) >= r.from) && (!r.to || localDay(p.d) <= r.to));
+    if (priceShop !== null && !inPeriod.some(p => p.shop === priceShop)) priceShop = null;
+    const pts = pricePts = inPeriod.filter(p => priceShop === null || p.shop === priceShop);
+    if (pricePick < 0 || pricePick >= pts.length) pricePick = pts.length - 1;
+    const promo = p => p.reg > p.p + 0.004;
+    const day = d => new Date(d).toLocaleDateString('pl-PL', { day: 'numeric', month: 'short', year: 'numeric' });
+    const vals = pts.map(p => p.p), avg = vals.reduce((a, b) => a + b, 0) / vals.length;
+    const active = document.activeElement && document.activeElement.id; // nie zabieramy fokusu z dat i wykresu
+    document.getElementById('historyTitle').textContent = s.name;
+    body.innerHTML = `
+        <button type="button" class="ph-back" onclick="closePrice()">‹ Wszystkie ceny</button>
+        <div class="ph-periods" role="group" aria-label="Okres">${PRICE_PERIODS.map(([k, t]) => `<button type="button" class="${pricePeriod.k === k ? 'on' : ''}" aria-pressed="${pricePeriod.k === k}" onclick="setPricePeriod('${k}')">${t}</button>`).join('')}</div>
+        ${pricePeriod.k === 'own' ? `<div class="ph-dates"><label class="form-label">Od<input type="date" id="phFrom" class="field" value="${pricePeriod.from}" onchange="setPriceDate('from', this.value)"></label><label class="form-label">Do<input type="date" id="phTo" class="field" value="${pricePeriod.to}" onchange="setPriceDate('to', this.value)"></label></div>` : ''}
+        ${!pts.length ? '<p class="muted-note">W tym okresie nie ma zakupów z ceną.</p>' : `
+        <div class="ph-card">
+            <div class="ph-read" id="phRead" aria-live="polite"></div>
+            <div id="phChart"></div>
+            ${pts.some(promo) ? '<div class="ph-legend"><span><i></i>zapłacona</span><span><i class="reg"></i>zwykła cena</span></div>' : ''}
+            ${pts.length === 1 ? '<p class="muted-note">Linia pojawi się po kolejnych zakupach tego produktu.</p>' : ''}
+        </div>
+        <div class="hms ph-stats">${[['Najniższa', Math.min(...vals)], ['Średnia', avg], ['Najwyższa', Math.max(...vals)]].map(([t, v]) => `<div class="hm"><span>${t}</span><b>${fmtPLN(v)}</b></div>`).join('')}</div>
+        ${shopCompareHtml(inPeriod, unit)}
+        <div class="ph-head">Zakupy${priceShop ? `: ${escapeHtml(priceShop)}` : ''}</div>
+        <ul class="hrs">${pts.map((p, i) => ({ p, i })).reverse().map(({ p, i }) => `<li><button type="button" class="ph-row" onclick="pickPrice(${i}, true)"><span class="ph-name">${day(p.d)}<small>${p.shop ? escapeHtml(p.shop) + ' · ' : ''}${s.kg ? fmtKg(p.size) : p.size + ' szt.'}${promo(p) ? ` · promocja, zwykle ${fmtPLN(p.reg)}` : ''}</small></span><span class="ph-val"><b>${fmtPLN(p.p)}${unit}</b>${i ? changeHtml(p.p, pts[i - 1].p) : ''}</span></button></li>`).join('')}</ul>`}`;
+    if (pts.length) drawPriceChart(r, unit);
+    const focus = active && document.getElementById(active);
+    if (focus && body.contains(focus)) focus.focus();
+}
+
+function drawPriceChart(r, unit) {
+    const box = document.getElementById('phChart'), pts = pricePts;
+    const W = Math.max(260, box.clientWidth), H = 220, L = 46, R = 14, T = 12, B = 28;
+    const t = p => new Date(p.d).getTime();
+    let x0 = r.from ? new Date(r.from + 'T00:00:00').getTime() : t(pts[0]), x1 = r.to ? new Date(r.to + 'T23:59:59').getTime() : t(pts[pts.length - 1]);
+    if (x1 - x0 < 864e5 * 2) { x0 -= 864e5 * 3; x1 += 864e5 * 3; }
+    const all = pts.flatMap(p => [p.p, p.reg]);
+    let lo = Math.min(...all), hi = Math.max(...all);
+    const pad = Math.max((hi - lo) * 0.15, hi * 0.05, 0.05);
+    lo = Math.max(0, lo - pad); hi += pad;
+    const raw = (hi - lo) / 3, mag = 10 ** Math.floor(Math.log10(raw)), step = [1, 2, 5, 10].map(m => m * mag).find(v => v >= raw);
+    lo = Math.floor(lo / step + 1e-9) * step; hi = Math.ceil(hi / step - 1e-9) * step;
+    const X = v => L + (v - x0) / (x1 - x0) * (W - L - R), Y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+    const dec = step < 0.1 ? 2 : step < 1 ? (Number.isInteger(Math.round(step * 1000) / 100) ? 1 : 2) : 0;
+    let grid = '';
+    for (let i = 0; i <= Math.round((hi - lo) / step); i++) {
+        const v = lo + i * step;
+        grid += `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" class="g"/><text x="${L - 8}" y="${Y(v) + 4}" text-anchor="end">${v.toFixed(dec).replace('.', ',')}</text>`;
+    }
+    const long = x1 - x0 > 864e5 * 300;
+    const ticks = [[x0, 'start'], [(x0 + x1) / 2, 'middle'], [x1, 'end']].map(([v, a]) =>
+        `<text x="${X(v)}" y="${H - 8}" text-anchor="${a}">${new Date(v).toLocaleDateString('pl-PL', long ? { month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' })}</text>`).join('');
+    const xs = priceXs = pts.map(p => X(t(p))), line = f => pts.map((p, i) => `${i ? 'L' : 'M'}${xs[i].toFixed(1)} ${Y(f(p)).toFixed(1)}`).join('');
+    const promo = pts.some(p => p.reg > p.p + 0.004);
+    box.innerHTML = `<svg id="phSvg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" tabindex="0" role="img" aria-label="Wykres ceny w złotych${unit ? ' za kilogram' : ''}. Strzałki w lewo i w prawo przechodzą między zakupami.">
+        ${grid}${ticks}<line id="phCross" class="cross" y1="${T}" y2="${H - B}"/>
+        ${promo ? `<path d="${line(p => p.reg)}" class="reg"/>` : ''}<path d="${line(p => p.p)}" class="paid"/>
+        ${promo ? pts.map((p, i) => p.reg > p.p + 0.004 ? `<circle cx="${xs[i]}" cy="${Y(p.reg)}" r="4" class="reg-dot"/>` : '').join('') : ''}
+        ${pts.map((p, i) => `<circle cx="${xs[i]}" cy="${Y(p.p)}" r="4" class="dot"/>`).join('')}</svg>`;
+    const svg = document.getElementById('phSvg');
+    const near = e => {
+        const x = (e.clientX - svg.getBoundingClientRect().left) / svg.getBoundingClientRect().width * W;
+        let best = 0;
+        xs.forEach((v, i) => { if (Math.abs(v - x) < Math.abs(xs[best] - x)) best = i; });
+        pickPrice(best);
+    };
+    svg.addEventListener('pointerdown', near);
+    svg.addEventListener('pointermove', near);
+    svg.addEventListener('keydown', e => {
+        const d = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0;
+        if (d) { e.preventDefault(); pickPrice(Math.max(0, Math.min(pts.length - 1, pricePick + d))); }
+    });
+    pickPrice(pricePick);
+}
+
+function pickPrice(i, scroll) {
+    const p = pricePts[i], read = document.getElementById('phRead');
+    if (!p || !read) return;
+    pricePick = i;
+    const unit = p.kg ? '/kg' : '';
+    read.innerHTML = `<b>${fmtPLN(p.p)}${unit}</b><span>${new Date(p.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric' })}${p.shop ? ` · ${escapeHtml(p.shop)}` : ''}${p.reg > p.p + 0.004 ? ` · zwykle ${fmtPLN(p.reg)}${unit}` : ''}</span>`;
+    const cross = document.getElementById('phCross');
+    cross.setAttribute('x1', priceXs[i]);
+    cross.setAttribute('x2', priceXs[i]);
+    document.querySelectorAll('#phSvg .dot').forEach((el, k) => { el.classList.toggle('on', k === i); el.setAttribute('r', k === i ? 6 : 4); });
+    if (scroll) read.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+window.addEventListener('resize', () => { if (currentView() === 'history' && !histEdit && priceName && document.getElementById('phChart')) renderPrices(); });
 
 // ===== Skanowanie paragonu =====
 // Telefon zmniejsza zdjęcie i wysyła je do odczytu; nic nie trafia do historii bez „Zapisz”.
@@ -3947,6 +4259,10 @@ async function receiptPicked(input) {
         e.pick = null;
         const sum = receiptNum(data.sum);
         if (sum) e.paid = priceText(sum);
+        // Bez nazwy na zdjęciu nie zgadujemy sklepu przy nowych zakupach
+        const shop = shopNamed(data.store);
+        if (shop || !e.d) e.shop = shop;
+        if (!shop && !e.shop) showToast('Na zdjęciu nie widać sklepu. Wybierz go z listy.');
         const day = String(data.date || ''), age = (Date.now() - new Date(day + 'T12:00:00')) / 864e5;
         if (!e.d && /^\d{4}-\d{2}-\d{2}$/.test(day) && age > -1 && age < 90) e.date = day;
         renderHistEdit();
