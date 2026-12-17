@@ -627,7 +627,42 @@
         .view-staples .mode-bar,
         .view-staples .list,
         .view-staples .add-cat,
-        .view-staples .planned { display: none; }
+        .view-staples .planned,
+        .view-history .search-wrap,
+        .view-history .summary,
+        .view-history .progress,
+        .view-history .mode-bar,
+        .view-history .list,
+        .view-history .add-cat,
+        .view-history .planned { display: none; }
+        .history { display: none; margin-top: 10px; }
+        .history.open { display: block; animation: fadeIn 0.18s ease-out; }
+        .history .hms { margin: 0 0 12px; }
+        .history .section-head { align-items: center; }
+        .hr-foot { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+        .hr-foot .hr-items { flex: 1; min-width: 0; }
+        .hr-edit { flex-shrink: 0; min-height: 40px; color: var(--muted); font-size: 0.85rem; font-weight: 700; margin-left: auto; }
+        /* Edycja koszyka */
+        .he { display: flex; flex-direction: column; gap: 14px; }
+        .he-rows { list-style: none; margin: 0; padding: 0 14px; background: var(--surface); border-radius: 18px; }
+        .he-row { padding: 12px 0; border-bottom: 1px solid var(--line); }
+        .he-row:last-child { border-bottom: 0; }
+        .he-name { display: flex; align-items: center; gap: 9px; font-weight: 600; }
+        .he-name::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+        .he-name span { flex: 1; min-width: 0; }
+        .he-nums { display: flex; align-items: center; gap: 10px; margin-top: 6px; }
+        .he-nums .stepper { margin: 0; background: var(--surface-2); }
+        .he-nums .price-field { width: 112px; flex: none; }
+        .he-nums .price-field .field { width: 100%; min-width: 0; height: 40px; min-height: 0; padding: 0 30px 0 12px; }
+        .he-nums .price-field span { right: 11px; }
+        .he-sum { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+        .he-add .suggest { position: static; box-shadow: none; }
+        .he-add .sg { width: 100%; text-align: left; }
+        .he-total { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
+        .he-total b { color: var(--accent); }
+        .he-diff { color: var(--muted); font-size: 0.85rem; }
+        .he-check { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 0.92rem; }
+        .he-check input { width: 20px; height: 20px; accent-color: var(--accent); flex-shrink: 0; }
         .staples { display: none; margin-top: 10px; }
         .staples.open { display: block; animation: fadeIn 0.18s ease-out; }
         .staples .recipe-filters { margin-bottom: 14px; }
@@ -1042,7 +1077,7 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
                 <span>Przepisy</span>
             </button>
-            <button type="button" class="nav-btn" onclick="openHistory()">
+            <button type="button" class="nav-btn" id="navHistory" onclick="setView(currentView() === 'history' ? 'list' : 'history')">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
                 <span>Historia</span>
             </button>
@@ -1162,6 +1197,12 @@
         <div id="staplesEditHost"></div>
     </section>
 
+    <!-- Historia zakupów -->
+    <section class="history" id="historySection">
+        <div class="section-head"><h2 id="historyTitle">Historia zakupów</h2></div>
+        <div id="historyBody"></div>
+    </section>
+
     <!-- Lista zakupów -->
     <main class="list" id="categoriesGrid"></main>
 
@@ -1243,14 +1284,6 @@
         <button type="button" class="btn btn-ghost" onclick="closeTripSummary()">Wróć</button>
     </div>
     <button type="button" class="link-btn danger-link" onclick="cancelTrip()">Przerwij zakupy bez zapisu</button>
-</div>
-
-<!-- Historia zakupów -->
-<div class="sheet-backdrop" id="historyBackdrop" onclick="closeHistory()"></div>
-<div class="sheet recipe-sheet" id="historySheet" role="dialog" aria-label="Historia zakupów">
-    <div class="sheet-grip"></div>
-    <button type="button" class="tool rs-close" aria-label="Zamknij" onclick="closeHistory()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
-    <div class="rs-body" id="historyBody"></div>
 </div>
 
 <!-- Kod rodziny (raz na urządzeniu) -->
@@ -1600,19 +1633,23 @@ function isRecipesView() {
     return document.body.classList.contains('view-recipes');
 }
 function currentView() {
-    return isRecipesView() ? 'recipes' : document.body.classList.contains('view-staples') ? 'staples' : 'list';
+    return ['recipes', 'staples', 'history'].find(v => document.body.classList.contains(`view-${v}`)) || 'list';
 }
 
 // Przełącza zakładkę (lista / przepisy) i zaczyna ją od góry, bez animowanego przewijania
 function setView(view) {
-    const recipes = view === 'recipes', staples = view === 'staples';
+    const recipes = view === 'recipes', staples = view === 'staples', hist = view === 'history';
     document.body.classList.toggle('view-recipes', recipes);
     document.body.classList.toggle('view-staples', staples);
+    document.body.classList.toggle('view-history', hist);
+    document.getElementById('historySection').classList.toggle('open', hist);
+    document.getElementById('navHistory').classList.toggle('active', hist);
     document.getElementById('recipesSection').classList.toggle('open', recipes);
     document.getElementById('staplesSection').classList.toggle('open', staples);
     document.getElementById('navRecipes').classList.toggle('active', recipes);
     document.getElementById('navStaples').classList.toggle('active', staples);
-    document.getElementById('navList').classList.toggle('active', !recipes && !staples);
+    document.getElementById('navList').classList.toggle('active', !recipes && !staples && !hist);
+    if (hist) renderHistory();
     if (staples) {
         // Zaznaczenia w „sprawdzam, czego brakuje” zostają: można obejść dom i wrócić
         [...staplesOverride.keys()].forEach(k => { if (!staplesCheck(k.split('\u241F')[0])) staplesOverride.delete(k); });
@@ -1632,7 +1669,7 @@ function showList() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (subTarget) { closeSubSheet(); return; } if (addSheetRecipe) { closeAddSheet(); return; } closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
+    if (e.key === 'Escape') { if (subTarget) { closeSubSheet(); return; } if (addSheetRecipe) { closeAddSheet(); return; } closeItemSheet(); closeRecipe(); closeTripSummary(); }
 });
 
 function openAddCategory() {
@@ -1685,8 +1722,9 @@ function diffDocs(base, local) {
         for (const k of lc) if (!bc.has(k)) out.push({ t: 'cart', key: k, v: true });
         for (const k of bc) if (!lc.has(k)) out.push({ t: 'cart', key: k, v: false });
     }
-    const bh = new Set((base.history || []).map(h => h.d));
-    for (const h of local.history || []) if (!bh.has(h.d)) out.push({ t: 'history', v: h });
+    const bh = new Map((base.history || []).map(h => [h.d, h])), lh = new Set((local.history || []).map(h => h.d));
+    for (const h of local.history || []) if (!sameJSON(bh.get(h.d), h)) out.push({ t: 'history', d: h.d, v: h });
+    for (const d of bh.keys()) if (!lh.has(d)) out.push({ t: 'history', d, v: null });
     return out;
 }
 function applyChanges(doc, changes) {
@@ -1723,8 +1761,10 @@ function applyChanges(doc, changes) {
                 else doc.trip.cart = doc.trip.cart.filter(k => k !== c.key);
                 break;
             case 'history':
-                if (c.v && typeof c.v.d === 'string' && !doc.history.some(h => h.d === c.v.d)) {
-                    doc.history.push(c.v);
+                if (c.v === null) doc.history = doc.history.filter(h => h.d !== c.d);
+                else if (c.v && typeof c.v.d === 'string') {
+                    const at = doc.history.findIndex(h => h.d === c.v.d);
+                    if (at !== -1) doc.history[at] = c.v; else doc.history.push(c.v);
                     doc.history.sort((a, b) => a.d.localeCompare(b.d));
                     if (doc.history.length > HISTORY_MAX) doc.history = doc.history.slice(-HISTORY_MAX);
                 }
@@ -3057,6 +3097,7 @@ function render() {
     renderRecipes();
     renderTempIngredients();
     renderStaples();
+    renderHistory();
 
     const categories = Object.keys(shoppingData);
     let totalRemaining = 0;
@@ -3496,11 +3537,15 @@ function finishTrip() {
 }
 
 // ===== Historia zakupów =====
-function openHistory() {
+function renderHistory() {
+    if (currentView() !== 'history' || histEdit) return; // otwartej edycji nie nadpisujemy
+    document.getElementById('historyTitle').textContent = 'Historia zakupów';
+    const open = new Set([...document.querySelectorAll('#historyBody .hr-items[open]')].map(el => el.dataset.d));
+    const addBtn = '<button type="button" class="btn btn-soft" onclick="editHistory(null)">+ Dodaj zakupy ręcznie</button>';
     const body = document.getElementById('historyBody');
     const amount = h => h.paid || h.est || 0;
     if (!history.length) {
-        body.innerHTML = '<div class="ts-head">Historia zakupów</div><p class="muted-note">Jeszcze nic tu nie ma. Wpis pojawi się po pierwszych zakupach zakończonych przyciskiem „Zakończ”.</p>';
+        body.innerHTML = `<p class="muted-note">Jeszcze nic tu nie ma. Wpis pojawi się po pierwszych zakupach zakończonych przyciskiem „Zakończ”.</p>${addBtn}`;
     } else {
         // Podsumowanie miesięcy
         const months = {};
@@ -3519,34 +3564,195 @@ function openHistory() {
                     <span class="hr-date">${new Date(h.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'short' })} · ${fmtClock(h.d)}</span>
                     <b class="hr-sum">${h.paid ? fmtPLN(h.paid) : h.est ? '≈ ' + fmtZl(h.est) : '—'}</b>
                 </div>
-                <div class="hr-meta">${h.n}/${h.of} kupione${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
+                <div class="hr-meta">${h.man ? `${h.n} ${plProdukt(h.n)} · dodane ręcznie` : `${h.n}/${h.of} kupione`}${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
                 ${h.dishes && h.dishes.length ? `<div class="hr-line">Dania: ${h.dishes.map(escapeHtml).join(', ')}</div>` : ''}
                 ${h.subs && h.subs.length ? `<div class="hr-line">Podmieniono: ${h.subs.map(x => `${escapeHtml(x.n)} zamiast: ${escapeHtml(x.of)}`).join('; ')}</div>` : ''}
                 ${h.miss && h.miss.length ? `<div class="hr-line hr-miss">Nie kupiono: ${h.miss.map(escapeHtml).join(', ')}</div>` : ''}
-                ${historyItemsHtml(h)}
+                <div class="hr-foot">${historyItemsHtml(h, open.has(h.d))}<button type="button" class="hr-edit" onclick="editHistory('${jsArg(h.d)}')">Edytuj</button></div>
             </li>`).join('');
-        body.innerHTML = `<div class="ts-head">Historia zakupów<span>ostatnie ${history.length} z maks. ${HISTORY_MAX}</span></div>
-            <div class="hms">${monthsHtml}</div>
+        body.innerHTML = `<div class="hms">${monthsHtml}</div>${addBtn}
             <ul class="hrs">${rows}</ul>`;
     }
-    document.getElementById('historyBackdrop').classList.add('visible');
-    document.getElementById('historySheet').classList.add('visible');
-    document.documentElement.classList.add('sheet-open');
 }
 
 // Rozwijana lista kupionych produktów (starsze wpisy jej nie mają)
-function historyItemsHtml(h) {
-    if (!h.items) return '';
-    return `<details class="hr-items"><summary>Kupione produkty</summary>${Object.entries(h.items).map(([cat, list]) => `
+function historyItemsHtml(h, open) {
+    if (!h.items || !Object.keys(h.items).length) return '';
+    return `<details class="hr-items" data-d="${escapeHtml(h.d)}" ${open ? 'open' : ''}><summary>Kupione produkty</summary>${Object.entries(h.items).map(([cat, list]) => `
         <div class="hr-cat" style="--c:${categoryColor(cat)}">${escapeHtml(cat)}</div>
-        ${list.map(([name, q, price]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}</span><span>${price ? '≈ ' + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
+        ${list.map(([name, q, price, real]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}</span><span>${price ? (real ? '' : '≈ ') + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
 }
 
-function closeHistory() {
-    document.getElementById('historyBackdrop').classList.remove('visible');
-    document.getElementById('historySheet').classList.remove('visible');
-    document.documentElement.classList.remove('sheet-open');
+// ===== Edycja koszyka w historii =====
+// Wiersz w entry.items: [nazwa, ilość, cena za sztukę, 1 gdy cena jest wpisana ręcznie (nie szacunek)]
+let histEdit = null; // { d: data wpisu albo null (nowy), items: [{ c, n, q, p: tekst ceny, p0: tekst początkowy, real }], paid, upd }
+const priceText = p => p ? String(p).replace('.', ',') : '';
+
+function editHistory(d) {
+    const h = d ? history.find(x => x.d === d) : null;
+    if (d && !h) return;
+    histEdit = {
+        d, date: new Date().toLocaleDateString('sv-SE'), paid: priceText(h && h.paid),
+        items: h && h.items ? Object.entries(h.items).flatMap(([c, list]) => list.map(([n, q, p, real]) => ({ c, n, q, p: priceText(p), p0: priceText(p), real: !!real }))) : [],
+        // Ceny ze starych zakupów nie powinny domyślnie zastępować nowszych
+        upd: !d || d === history[history.length - 1].d
+    };
+    renderHistEdit();
+    window.scrollTo(0, 0);
 }
+
+function closeHistEdit() {
+    histEdit = null;
+    renderHistory();
+    window.scrollTo(0, 0);
+}
+
+function renderHistEdit() {
+    const e = histEdit;
+    document.getElementById('historyTitle').textContent = e.d ? `Zakupy: ${new Date(e.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' })}` : 'Nowe zakupy';
+    document.getElementById('historyBody').innerHTML = `<div class="he">
+        ${e.d ? '' : `<label class="form-label">Data zakupów<input type="date" class="field" value="${e.date}" max="${new Date().toLocaleDateString('sv-SE')}" onchange="histEdit.date = this.value"></label>`}
+        <ul class="he-rows" id="heRows"></ul>
+        <div class="he-add">
+            <input type="search" id="heSearch" class="field" style="width:100%" placeholder="Dodaj produkt…" aria-label="Dodaj produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest()">
+            <ul class="suggest" id="heSuggest"></ul>
+        </div>
+        <div><div class="he-total"><span>Suma produktów</span><b id="heTotal"></b></div><div class="he-diff" id="heDiff"></div></div>
+        <label class="form-label">Kwota z paragonu
+            <span class="price-field"><input type="text" id="hePaid" class="field" inputmode="decimal" placeholder="opcjonalnie" autocomplete="off" value="${escapeHtml(e.paid)}" oninput="histEdit.paid = this.value; renderHeTotals()"><span>zł</span></span>
+        </label>
+        <label class="he-check"><input type="checkbox" ${e.upd ? 'checked' : ''} onchange="histEdit.upd = this.checked"><span>Zapisz zmienione ceny także w bazie produktów</span></label>
+        <div class="form-row">
+            <button type="button" class="btn btn-accent btn-grow" onclick="saveHistEdit()">Zapisz</button>
+            <button type="button" class="btn btn-ghost" onclick="closeHistEdit()">Anuluj</button>
+        </div>
+        ${e.d ? '<button type="button" class="link-btn danger-link" onclick="deleteHistory()">Usuń te zakupy z historii</button>' : ''}
+    </div>`;
+    renderHeRows();
+}
+
+function renderHeRows() {
+    document.getElementById('heRows').innerHTML = histEdit.items.map((x, i) => `
+        <li class="he-row">
+            <div class="he-name" style="--c:${categoryColor(x.c)}"><span>${escapeHtml(x.n)}</span><button type="button" class="tool del" aria-label="Usuń ${escapeHtml(x.n)}" onclick="histEdit.items.splice(${i}, 1); renderHeRows()">${ICON_X}</button></div>
+            <div class="he-nums">
+                <div class="stepper" role="group" aria-label="Ilość">
+                    <button type="button" class="step" ${x.q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeHeQty(${i}, -1)">${ICON_MINUS}</button>
+                    <span class="step-val ${x.q > 1 ? 'is-more' : ''}">${x.q}</span>
+                    <button type="button" class="step" aria-label="Więcej" onclick="changeHeQty(${i}, 1)">${ICON_PLUS}</button>
+                </div>
+                <span class="price-field"><input type="text" class="field" inputmode="decimal" aria-label="Cena za sztukę: ${escapeHtml(x.n)}" placeholder="cena/szt." autocomplete="off" value="${escapeHtml(x.p)}" oninput="histEdit.items[${i}].p = this.value; renderHeTotals()"><span>zł</span></span>
+                <span class="he-sum"></span>
+            </div>
+        </li>`).join('') || '<li class="he-row muted-note">Koszyk jest pusty. Dodaj produkty poniżej.</li>';
+    renderHeTotals();
+}
+
+function changeHeQty(i, d) {
+    const x = histEdit.items[i];
+    x.q = Math.max(1, Math.min(MAX_QTY, x.q + d));
+    renderHeRows();
+}
+
+function renderHeTotals() {
+    const sums = histEdit.items.map(x => (parsePrice(x.p) || 0) * x.q);
+    document.querySelectorAll('#heRows .he-sum').forEach((el, i) => { el.textContent = sums[i] ? fmtPLN(sums[i]) : '—'; });
+    const total = sums.reduce((a, b) => a + b, 0), paid = parsePrice(histEdit.paid);
+    document.getElementById('heTotal').textContent = fmtPLN(total);
+    const diff = paid ? Math.round((paid - total) * 100) / 100 : 0;
+    document.getElementById('heDiff').textContent = !paid ? '' : diff === 0 ? 'Zgadza się z paragonem.' : diff > 0 ? `Na paragonie jest o ${fmtPLN(diff)} więcej.` : `Na paragonie jest o ${fmtPLN(-diff)} mniej.`;
+}
+
+let heOptions = [];
+function renderHeSuggest() {
+    const list = document.getElementById('heSuggest'), raw = document.getElementById('heSearch').value.trim(), q = foldText(raw);
+    list.classList.toggle('visible', !!q);
+    if (!q) { list.innerHTML = ''; return; }
+    const pre = i => i.folded.startsWith(q) ? 0 : 1;
+    heOptions = allItems().filter(i => i.folded.includes(q)).sort((a, b) => pre(a) - pre(b) || b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' })).slice(0, 8);
+    list.innerHTML = heOptions.map((i, idx) => `<li><button type="button" class="sg" onclick="addHeItem(heOptions[${idx}].cat, heOptions[${idx}].name)">
+            <span class="sg-name">${highlight(i.name, q)}</span><span class="sg-cat" style="--c:${categoryColor(i.cat)}">${escapeHtml(shortCategory(i.cat))}</span></button></li>`).join('')
+        + (heOptions.some(i => i.folded === q) ? '' : `<li class="sg-head">Spoza bazy: „${escapeHtml(raw)}”</li>
+            <li class="sub-new"><select id="heNewCat" aria-label="Kategoria">${Object.keys(shoppingData).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
+            <button type="button" class="btn btn-accent" onclick="addHeItem(document.getElementById('heNewCat').value, document.getElementById('heSearch').value.trim())">Dodaj</button></li>`);
+}
+
+function addHeItem(c, n) {
+    if (!c || !n) return;
+    const same = histEdit.items.find(x => sameItem(x, c, n));
+    const p = priceText(priceOf(findItem(c, n)));
+    if (same) same.q = Math.min(MAX_QTY, same.q + 1);
+    else histEdit.items.push({ c, n, q: 1, p, p0: p, real: false });
+    document.getElementById('heSearch').value = '';
+    renderHeSuggest();
+    renderHeRows();
+}
+
+function saveHistEdit() {
+    const e = histEdit, old = e.d ? history.find(h => h.d === e.d) : null;
+    const prices = e.items.map(x => parsePrice(x.p)), bad = prices.findIndex(Number.isNaN), paid = parsePrice(e.paid);
+    if (bad !== -1) {
+        alert(`Cena produktu „${e.items[bad].n}” powinna być liczbą, np. 4,99.`);
+        document.querySelectorAll('#heRows input')[bad].focus();
+        return;
+    }
+    if (Number.isNaN(paid)) { alert('Kwota z paragonu powinna być liczbą, np. 312,40.'); document.getElementById('hePaid').focus(); return; }
+    if (!e.items.length && !paid && !old) { alert('Dodaj produkty albo wpisz kwotę z paragonu.'); return; }
+
+    let d = e.d;
+    if (!d) {
+        // Data z formularza, godzina bieżąca; klucz wpisu musi być niepowtarzalny
+        const t = new Date();
+        const [y, m, day] = (e.date || t.toLocaleDateString('sv-SE')).split('-').map(Number);
+        t.setFullYear(y, m - 1, day);
+        d = t.toISOString();
+    }
+    const entry = { ...(old || { d, man: 1 }) };
+    if (e.items.length || (old && old.items) || !old) {
+        const items = {};
+        let est = 0;
+        e.items.forEach((x, i) => {
+            const price = prices[i] || 0, real = price && (x.real || x.p !== x.p0);
+            est += price * x.q;
+            (items[x.c] = items[x.c] || []).push(real ? [x.n, x.q, price, 1] : [x.n, x.q, price]);
+        });
+        // Dopisany produkt przestaje być „niekupiony”
+        const miss = ((old && old.miss) || []).filter(n => !e.items.some(x => x.n.toLowerCase() === n.toLowerCase()));
+        const missed = old ? Math.max(0, old.of - old.n - ((old.miss || []).length - miss.length)) : 0;
+        Object.assign(entry, { items, n: e.items.length, of: e.items.length + missed, est: Math.round(est * 100) / 100, miss });
+        if (entry.subs) entry.subs = entry.subs.filter(sb => e.items.some(x => x.n === sb.n));
+    }
+    if (paid) entry.paid = paid; else delete entry.paid;
+
+    if (e.upd) e.items.forEach((x, i) => {
+        const item = x.p !== x.p0 && prices[i] ? findItem(x.c, x.n) : null;
+        if (item) item.price = prices[i];
+    });
+    if (!old) e.items.forEach(x => {
+        const item = findItem(x.c, x.n), day = d.slice(0, 10);
+        if (!item) return;
+        bumpBought(item, 1);
+        if (!item.last || item.last < day) item.last = day;
+    });
+    history = [...history.filter(h => h.d !== d), entry].sort((a, b) => a.d.localeCompare(b.d)).slice(-HISTORY_MAX);
+    histEdit = null;
+    saveToCloud();
+    render();
+    window.scrollTo(0, 0);
+    showToast('✓ Zapisano zakupy');
+}
+
+function deleteHistory() {
+    const d = histEdit && histEdit.d;
+    if (!d || !confirm('Usunąć te zakupy z historii? Nie da się tego cofnąć.')) return;
+    history = history.filter(h => h.d !== d);
+    histEdit = null;
+    saveToCloud();
+    render();
+    window.scrollTo(0, 0);
+    showToast('Usunięto z historii');
+}
+
 
 // ===== Szczegóły przepisu (czas, porcje, kroki) =====
 const ICON_CLOCK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>';

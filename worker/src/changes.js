@@ -11,7 +11,7 @@
 //   { t: 'planned', name, v: true | false }
 //   { t: 'trip', v: {start} | null }             nowe zakupy (pusty koszyk) / koniec zakupów
 //   { t: 'cart', key, v: true | false }
-//   { t: 'history', v: wpis }                    dopisanie (bez duplikatów po dacie)
+//   { t: 'history', d, v: wpis | null }          wpis w całości (nowy albo poprawiony) / usunięcie
 
 export function emptyDoc() {
     return { shopping: {}, recipes: {}, planned: [], recipeMeta: {}, trip: null, history: [] };
@@ -54,8 +54,9 @@ export function diffDocs(base, local) {
         for (const k of bc) if (!lc.has(k)) out.push({ t: 'cart', key: k, v: false });
     }
 
-    const bh = new Set((base.history || []).map(h => h.d));
-    for (const h of local.history || []) if (!bh.has(h.d)) out.push({ t: 'history', v: h });
+    const bh = new Map((base.history || []).map(h => [h.d, h])), lh = new Set((local.history || []).map(h => h.d));
+    for (const h of local.history || []) if (!same(bh.get(h.d), h)) out.push({ t: 'history', d: h.d, v: h });
+    for (const d of bh.keys()) if (!lh.has(d)) out.push({ t: 'history', d, v: null });
 
     return out;
 }
@@ -113,8 +114,10 @@ export function applyChanges(doc, changes) {
                 else doc.trip.cart = doc.trip.cart.filter(k => k !== c.key);
                 break;
             case 'history':
-                if (c.v && typeof c.v.d === 'string' && !doc.history.some(h => h.d === c.v.d)) {
-                    doc.history.push(c.v);
+                if (c.v === null) doc.history = doc.history.filter(h => h.d !== c.d);
+                else if (c.v && typeof c.v.d === 'string') {
+                    const at = doc.history.findIndex(h => h.d === c.v.d);
+                    if (at !== -1) doc.history[at] = c.v; else doc.history.push(c.v);
                     doc.history.sort((a, b) => a.d.localeCompare(b.d));
                     if (doc.history.length > 100) doc.history = doc.history.slice(-100);
                 }

@@ -103,7 +103,7 @@ export class Store extends DurableObject {
     async change(changes, maxDeletes) {
         await this.load();
         if (!this.doc) return { error: 'empty', rev: this.rev };
-        const deletes = changes.filter(c => (c.t === 'item' || c.t === 'recipe' || c.t === 'cat') && c.v === null).length;
+        const deletes = changes.filter(c => (c.t === 'item' || c.t === 'recipe' || c.t === 'cat' || c.t === 'history') && c.v === null).length;
         if (deletes > maxDeletes) return { error: `too many deletes (${deletes})`, rev: this.rev, doc: this.doc };
         if (changes.length) {
             applyChanges(this.doc, changes);
