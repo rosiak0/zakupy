@@ -186,6 +186,9 @@
             transition: border-color 0.15s;
         }
         .search:focus-within { border-color: #34343a; }
+        .search-clear { display: grid; place-items: center; width: 40px; height: 40px; flex-shrink: 0; color: var(--muted); }
+        .search-clear svg { width: 18px; height: 18px; }
+        .search-clear[hidden], .search-add[hidden] { display: none; }
         .search > svg { width: 18px; height: 18px; color: var(--faint); flex-shrink: 0; }
         .search input {
             flex: 1;
@@ -496,7 +499,7 @@
             0% { opacity: 1; max-height: 80px; }
             100% { opacity: 0; max-height: 0; border-bottom-color: transparent; }
         }
-        .item.arriving { animation: arrive 0.3s ease; }
+        .item.arriving, .as-li.arriving { animation: arrive 0.3s ease; }
         @keyframes arrive {
             from { opacity: 0; transform: translateY(-4px); }
             to { opacity: 1; transform: none; }
@@ -831,6 +834,7 @@
             font-size: 0.82rem;
             color: var(--text);
         }
+        .chip-hit { box-shadow: inset 0 0 0 1.5px var(--accent); }
         .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
         .chip-qty { color: var(--accent); font-weight: 700; }
         .chip-step { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; }
@@ -929,8 +933,14 @@
         .recipe-meta > span { display: inline-flex; align-items: center; gap: 6px; }
         .recipe-meta svg { width: 14px; height: 14px; }
         .recipe-sort { display: flex; align-items: center; gap: 4px; margin: -6px 0 14px; font-size: 0.8rem; color: var(--faint); }
+        .recipe-sort { flex-wrap: wrap; gap: 2px; }
+        .recipe-cost { color: var(--text); font-weight: 700; }
+        .rs-cost { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; background: var(--surface-2); border-radius: 14px; }
+        .rs-cost b { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
+        .rs-cost span { color: var(--muted); font-size: 0.82rem; line-height: 1.4; }
+        .rs-amt small { display: block; color: var(--faint); font-size: 0.78rem; }
         .recipe-sort span { margin-right: 4px; }
-        .recipe-sort button { padding: 6px 9px; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
+        .recipe-sort button { padding: 6px 7px; white-space: nowrap; border-radius: 8px; color: var(--muted); font-weight: 600; font-size: 0.8rem; }
         .recipe-sort button.active { color: var(--accent); background: var(--accent-soft); }
         html.sheet-open, html.sheet-open body { overflow: hidden; }
         .recipe-sheet {
@@ -1157,7 +1167,8 @@
         <div class="search">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input type="search" id="globalSearchInput" placeholder="Szukaj lub dodaj…" autocomplete="off" autocorrect="off" autocapitalize="sentences" spellcheck="false" enterkeyhint="done" role="combobox" aria-expanded="false" aria-controls="suggestList">
-            <button type="button" class="search-add" onclick="handleGlobalSearchInput()" aria-label="Dodaj / Odznacz" title="Dodaj / Odznacz">
+            <button type="button" class="search-clear" id="searchClear" onclick="clearSearch(true)" aria-label="Wyczyść wyszukiwanie" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+            <button type="button" class="search-add" id="searchAdd" onclick="handleGlobalSearchInput()" aria-label="Dodaj do listy" title="Dodaj do listy">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
             </button>
         </div>
@@ -1190,7 +1201,7 @@
         </div>
 
         <div class="recipe-filters" id="recipeFilters" role="tablist" aria-label="Kategorie przepisów"></div>
-        <div class="recipe-sort" id="recipeSort"></div>
+        <div class="recipe-sort" id="recipeSort" role="group" aria-label="Sortowanie"></div>
         <div id="recipesGrid"></div>
 
         <div class="recipe-form">
@@ -1299,7 +1310,10 @@
         <label class="form-label">Cena za 1 szt. / opakowanie
             <span class="price-field"><input type="text" id="itemPriceInput" class="field" inputmode="decimal" placeholder="np. 4,99" autocomplete="off"><span>zł</span></span>
         </label>
-        <div class="form-hint">Szacunkowa cena, np. z paragonu. Zostaw puste, jeśli nie wiesz.</div>
+        <label class="form-label">Wielkość opakowania <span class="form-hint-inline">opcjonalnie</span>
+            <input type="text" id="itemPackInput" class="field" placeholder="np. 500 g, 1 l, 10 szt." autocomplete="off">
+        </label>
+        <div class="form-hint">Z ceny i wielkości opakowania liczymy szacunkowy koszt dań.</div>
         <div class="form-error" id="itemSheetError"></div>
         <div class="form-row">
             <button type="submit" class="btn btn-accent btn-grow">Zapisz</button>
@@ -1626,7 +1640,7 @@ const STAPLES = '★ Stałe zakupy'; // pierwsza zakładka (Biedronka)
 const isStaples = name => typeof name === 'string' && name.startsWith(STAPLES_PREFIX);
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
-let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | popular | longago
+let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | cheap | popular | longago
 function recipeCategoryOf(name) {
     const c = recipeMeta[name] && recipeMeta[name].category;
     return RECIPE_CATEGORIES.includes(c) ? c : RECIPE_OTHER;
@@ -1715,6 +1729,8 @@ function setView(view) {
     document.getElementById('navRecipes').classList.toggle('active', recipes);
     document.getElementById('navStaples').classList.toggle('active', staples);
     document.getElementById('navList').classList.toggle('active', !recipes && !staples && !hist);
+    clearSearch();
+    updateSearchMode();
     if (hist) renderHistory();
     if (staples) {
         // Zaznaczenia w „sprawdzam, czego brakuje” zostają: można obejść dom i wrócić
@@ -2056,6 +2072,78 @@ function foldText(s) {
     return String(s).toLocaleLowerCase('pl').replace(/ł/g, 'l').normalize('NFD').replace(/[̀-ͯ]/g, '');
 }
 
+// Wyszukiwarka zależy od zakładki: Lista dodaje do listy, Stałe dodaje do otwartej zakładki, Przepisy filtruje przepisy
+function updateSearchMode() {
+    const view = currentView(), input = document.getElementById('globalSearchInput'), add = document.getElementById('searchAdd');
+    const label = view === 'staples' ? `Dodaj do: ${staplesLabel(staplesTarget())}…` : view === 'recipes' ? 'Danie lub składnik…' : 'Szukaj lub dodaj…';
+    if (input.placeholder !== label) input.placeholder = label;
+    input.setAttribute('enterkeyhint', view === 'recipes' ? 'search' : 'done');
+    add.hidden = view === 'recipes';
+    add.title = view === 'staples' ? 'Dodaj do zakładki' : 'Dodaj do listy';
+    add.setAttribute('aria-label', add.title);
+    document.getElementById('searchClear').hidden = view !== 'recipes' || !input.value;
+}
+
+function clearSearch(focus) {
+    const input = document.getElementById('globalSearchInput'), had = input.value;
+    input.value = '';
+    cancelGlobalItem();
+    hideSuggestions();
+    updateSearchMode();
+    if (had) renderRecipes();
+    if (focus) input.focus();
+}
+
+// Otwarta zakładka stałych; przy otwartej edycji ta edytowana
+const staplesEditing = () => currentView() === 'staples' && isStaples(editingRecipeName);
+const staplesTarget = () => staplesEditing() && editingRecipeName !== NEW_STAPLES ? editingRecipeName : currentStaples();
+const inStaples = (cat, name) => (staplesEditing() ? tempRecipeIngredients : recipesData[currentStaples()] || []).some(i => i.category === cat && i.name.toLowerCase() === name.toLowerCase());
+
+function addFromSearch(cat, name) {
+    if (currentView() !== 'staples') { putItemOnList(cat, name); return; }
+    const item = findItem(cat, name);
+    if (item) name = item.name;
+    else normalizeItems(cat).push({ name, completed: true }); // nowy produkt w bazie, ale nie na liście
+    const form = staplesEditing(), tab = currentStaples(), label = form && editingRecipeName === NEW_STAPLES ? 'nowa zakładka' : staplesLabel(staplesTarget());
+    if (inStaples(cat, name)) { showToast(`${name} — już jest w: ${label}`); flashStaple(cat, name); return; }
+    if (form) {
+        tempRecipeIngredients = sortByStore([...tempRecipeIngredients, { category: cat, name }]);
+        renderTempIngredients();
+        if (!item) saveToCloud();
+        showToast(`✓ ${name} — dodano do: ${label}. Pamiętaj zapisać zakładkę.`);
+        return;
+    }
+    recipesData[tab] = sortByStore([...(recipesData[tab] || []), { category: cat, name }]);
+    saveToCloud();
+    render();
+    flashStaple(cat, name);
+    showToast(`✓ ${name} — dodano do: ${label}`, 'Cofnij', () => {
+        recipesData[tab] = (recipesData[tab] || []).filter(i => !(i.category === cat && i.name === name));
+        saveToCloud();
+        render();
+    });
+}
+
+function flashStaple(cat, name) {
+    const i = (recipesData[currentStaples()] || []).findIndex(x => x.category === cat && x.name.toLowerCase() === name.toLowerCase());
+    const row = document.querySelectorAll('#staplesBody .as-li')[i];
+    if (!row) return;
+    row.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    row.classList.remove('arriving');
+    void row.offsetWidth;
+    row.classList.add('arriving');
+}
+
+// Filtr przepisów: każde słowo musi pasować do nazwy dania albo składnika („kurczak brokuły”)
+function recipeSearchWords() {
+    if (currentView() !== 'recipes') return [];
+    return document.getElementById('globalSearchInput').value.toLocaleLowerCase('pl').split(/[\s,+]+/).filter(Boolean)
+        .map(w => w.length >= 5 ? w.replace(/[aąeęioóuy]$/, '') : w); // „jajko” znajdzie „Jajka”
+}
+// Słowo z polskimi literami porównujemy dokładnie: „mąka” to nie „makaron”
+const wordIn = (text, w) => /[ąćęłńóśźż]/.test(w) ? text.toLocaleLowerCase('pl').includes(w) : foldText(text).includes(w);
+const recipeMatches = (name, words) => words.every(w => wordIn(name, w) || recipesData[name].some(i => wordIn(i.name, w)));
+
 let suggestions = [];
 let suggestActive = -1;
 
@@ -2085,12 +2173,14 @@ function renderSuggestions() {
     const list = document.getElementById('suggestList');
     const raw = input.value.trim();
     const q = foldText(raw);
+    const staples = currentView() === 'staples';
     suggestActive = -1;
+    if (currentView() === 'recipes') { hideSuggestions(); return; }
 
     if (!q) {
         // Puste pole: najczęściej kupowane artykuły, których nie ma teraz na liście
         const freq = document.activeElement === input
-            ? allItems().filter(i => i.completed && i.bought > 0)
+            ? allItems().filter(i => (staples ? !inStaples(i.cat, i.name) : i.completed) && i.bought > 0)
                 .sort((a, b) => b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }))
                 .slice(0, 8)
             : [];
@@ -2127,7 +2217,7 @@ function renderSuggestions() {
         if (s.type === 'new') {
             return `<li class="sg sg-new" role="option" data-idx="${idx}">${ICON_PLUS}<span class="sg-name">Dodaj „${escapeHtml(s.name)}”</span></li>`;
         }
-        const state = s.completed ? '' : `<span class="sg-state">na liście${qtyLabel(s)} · +1</span>`;
+        const state = staples ? (inStaples(s.cat, s.name) ? '<span class="sg-state">już w zakładce</span>' : '') : s.completed ? '' : `<span class="sg-state">na liście${qtyLabel(s)} · +1</span>`;
         return `<li class="sg" role="option" data-idx="${idx}">
             <span class="sg-name">${highlight(s.name, q)}</span>
             ${state}
@@ -2160,7 +2250,7 @@ function pickSuggestion(idx) {
         handleGlobalSearchInput();
         return;
     }
-    putItemOnList(s.cat, s.name);
+    addFromSearch(s.cat, s.name);
     const input = document.getElementById('globalSearchInput');
     const fromFrequent = !input.value.trim();
     input.value = '';
@@ -2209,6 +2299,7 @@ function flashItem(cat, name) {
     const input = document.getElementById('globalSearchInput');
     const list = document.getElementById('suggestList');
     input.addEventListener('input', () => {
+        if (currentView() === 'recipes') { updateSearchMode(); renderRecipes(); return; }
         cancelGlobalItem();
         renderSuggestions();
     });
@@ -2246,6 +2337,7 @@ function updateAllAutocompletes() {
 // Przycisk "+" / Enter w wyszukiwarce
 function handleGlobalSearchInput() {
     const input = document.getElementById('globalSearchInput');
+    if (currentView() === 'recipes') { input.blur(); return; } // filtr działa już podczas pisania
     const rawVal = input.value.trim();
     if (!rawVal) {
         input.focus();
@@ -2254,7 +2346,7 @@ function handleGlobalSearchInput() {
 
     const bracketMatch = rawVal.match(/^(.*)\s+\[(.*)\]$/);
     if (bracketMatch && shoppingData[bracketMatch[2].trim()]) {
-        putItemOnList(bracketMatch[2].trim(), bracketMatch[1].trim());
+        addFromSearch(bracketMatch[2].trim(), bracketMatch[1].trim());
         input.value = '';
         hideSuggestions();
         cancelGlobalItem();
@@ -2264,7 +2356,7 @@ function handleGlobalSearchInput() {
     for (const cat of Object.keys(shoppingData)) {
         const match = normalizeItems(cat).find(i => i.name.toLowerCase() === rawVal.toLowerCase());
         if (match) {
-            putItemOnList(cat, match.name);
+            addFromSearch(cat, match.name);
             input.value = '';
             hideSuggestions();
             cancelGlobalItem();
@@ -2285,14 +2377,21 @@ function confirmGlobalItem() {
     const price = readPriceField('globalItemPrice');
     if (price === undefined) return;
 
-    const item = { name, completed: false };
-    if (price) item.price = price;
-    normalizeItems(cat).push(item);
+    const staples = currentView() === 'staples';
+    if (staples) {
+        addFromSearch(cat, name);
+        if (price) { findItem(cat, name).price = price; saveToCloud(); }
+    } else {
+        const item = { name, completed: false };
+        if (price) item.price = price;
+        normalizeItems(cat).push(item);
+    }
     document.getElementById('globalItemPrice').value = '';
 
     pendingGlobalItemName = "";
     document.getElementById('globalSearchInput').value = '';
     document.getElementById('globalItemPrompt').classList.remove('visible');
+    if (staples) return;
     saveToCloud();
     render();
     flashItem(cat, name);
@@ -2434,6 +2533,7 @@ function staplesSel(tab = currentStaples()) {
 
 function renderStaples() {
     if (currentView() !== 'staples') return;
+    updateSearchMode();
     const body = document.getElementById('staplesBody');
     const tab = currentStaples(), tabs = staplesTabs(), check = staplesCheck(tab);
     const tabsBox = document.getElementById('staplesTabs'), scroll = tabsBox.scrollLeft;
@@ -3028,6 +3128,7 @@ function editItem(category, index) {
     document.getElementById('itemNameInput').value = item.name;
     const p = priceOf(item);
     document.getElementById('itemPriceInput').value = p ? String(p).replace('.', ',') : '';
+    document.getElementById('itemPackInput').value = item.pack || '';
     document.getElementById('itemSheetError').textContent = '';
     document.getElementById('itemBackdrop').classList.add('visible');
     document.getElementById('itemSheet').classList.add('visible');
@@ -3050,6 +3151,8 @@ function saveItemSheet() {
     const price = parsePrice(document.getElementById('itemPriceInput').value);
     if (!newName) { err.textContent = 'Podaj nazwę.'; return; }
     if (Number.isNaN(price)) { err.textContent = 'Cena powinna być liczbą, np. 4,99.'; return; }
+    const pack = document.getElementById('itemPackInput').value.trim();
+    if (pack && !parsePack(pack)) { err.textContent = 'Wielkość opakowania wpisz np. tak: 500 g, 1 l albo 10 szt.'; return; }
     if (newName.toLowerCase() !== item.name.toLowerCase() && items.some(i => i.name.toLowerCase() === newName.toLowerCase())) {
         err.textContent = 'W tej kategorii jest już artykuł o tej nazwie.'; return;
     }
@@ -3057,6 +3160,7 @@ function saveItemSheet() {
     item.name = newName;
     if (trip) trip.cart = trip.cart.map(k => k === itemKey(editingItem.category, oldName) ? itemKey(editingItem.category, newName) : k);
     if (price === null || price === 0) delete item.price; else item.price = price;
+    if (pack) item.pack = pack; else delete item.pack;
     // Przepisy korzystające z tego artykułu dostają nową nazwę
     if (oldName !== newName) {
         Object.values(shoppingData).flat().forEach(i => [...(i.alt || []), ...(i.sub ? i.sub.of : [])].forEach(o => {
@@ -3242,6 +3346,57 @@ function listItems() {
     }));
     return out;
 }
+// ===== Koszt dania =====
+// item.pack = wielkość opakowania, którego dotyczy cena: „500 g”, „1 l”, „10 szt.” (brak pola = cena za sztukę)
+// Liczymy zużytą część opakowania na podstawie ilości z przepisu; g i ml traktujemy tak samo.
+const UNIT_SIZE = { kg: 1000, g: 1, dag: 10, l: 1000, ml: 1 };
+const numRange = (a, b) => { const x = Number(a.replace(',', '.')), y = b ? Number(b.replace(',', '.')) : x; return (x + y) / 2; };
+const NUM = '(\\d+(?:[.,]\\d+)?)(?:\\s*[–-]\\s*(\\d+(?:[.,]\\d+)?))?';
+
+function parsePack(text) {
+    const m = String(text || '').trim().match(/^(\d+(?:[.,]\d+)?)\s*(kg|dag|g|ml|l|szt)\.?$/i);
+    if (!m) return null;
+    const v = numRange(m[1]), u = m[2].toLowerCase();
+    return v > 0 ? (u === 'szt' ? { pcs: v } : { size: v * UNIT_SIZE[u] }) : null;
+}
+// „SalamiKraWedMix300g” → „300 g”
+function packFromReceipt(src) {
+    const m = String(src || '').match(/(\d+(?:[.,]\d+)?)\s*(kg|g|ml|l|szt)\.?\s*$/i);
+    return m && Number(m[1].replace(',', '.')) > 0 ? `${m[1]} ${m[2].toLowerCase()}${/szt/i.test(m[2]) ? '.' : ''}` : '';
+}
+
+// Ile opakowań (sztuk) zużywa przepis
+function unitsUsed(ing, amount, item) {
+    const pack = parsePack(item && item.pack), t = String(amount || '').toLowerCase();
+    if (!t || !pack) return qtyOf(ing);
+    const size = t.match(new RegExp(NUM + '\\s*(kg|dag|g|ml|l)(?![a-ząćęłńóśźż])'));
+    const spoon = t.match(new RegExp(NUM + '\\s*(łyżecz|łyż|szklan)'));
+    if (pack.size) {
+        if (size) return numRange(size[1], size[2]) * UNIT_SIZE[size[3]] / pack.size;
+        if (spoon) return numRange(spoon[1], spoon[2]) * { łyżecz: 5, łyż: 15, szklan: 250 }[spoon[3]] / pack.size;
+        if (/garść/.test(t)) return 30 / pack.size;
+        const n = t.match(new RegExp('^\\D{0,5}' + NUM));
+        return n ? numRange(n[1], n[2]) : 0.2; // „1 puszka” albo „do podania”
+    }
+    // „4 żółtka + 1 całe” = 5 sztuk
+    const counts = [...t.replace(/\(.*?\)/g, '').matchAll(new RegExp(NUM, 'g'))].map(m => numRange(m[1], m[2]));
+    return counts.length ? counts.reduce((a, b) => a + b, 0) / pack.pcs : qtyOf(ing);
+}
+
+// { cost: zużyta część, buy: całe opakowania, missing: [nazwy bez ceny], of: { nazwa: koszt } }
+function recipeCost(name) {
+    const amounts = (recipeMeta[name] || {}).amounts || {}, out = { cost: 0, buy: 0, missing: [], of: {} };
+    (recipesData[name] || []).forEach(ing => {
+        const item = findItem(ing.category, ing.name), p = priceOf(item);
+        if (!p) { out.missing.push(ing.name); return; }
+        const used = unitsUsed(ing, amounts[ing.name], item);
+        out.of[ing.name] = used * p;
+        out.cost += used * p;
+        out.buy += Math.max(qtyOf(ing), Math.ceil(used - 0.15)) * p;
+    });
+    return out;
+}
+
 function costOf(entries) {
     let cost = 0, unpriced = 0;
     entries.forEach(({ item }) => { const p = priceOf(item); if (p) cost += p * qtyOf(item); else unpriced++; });
@@ -3918,7 +4073,12 @@ function saveHistEdit(stay) {
     if (e.upd) e.items.forEach((x, i) => {
         const item = x.p !== x.p0 && prices[i] ? findItem(x.c, x.n) : null;
         const price = x.real && x.p === x.p1 ? receiptBasePrice(x) : prices[i];
-        if (item && price) item.price = price;
+        if (!item || !price) return;
+        item.price = price;
+        // Cena i wielkość opakowania muszą do siebie pasować
+        const kgs = x.kg ? e.items.filter(y => y.kg && sameItem(y, x.c, x.n)).map(y => y.kg) : [];
+        const pack = x.kg ? `${Math.round(kgs.reduce((a, b) => a + b, 0) / kgs.length * 1000)} g` : packFromReceipt(x.src);
+        if (pack && x.p === x.p1) item.pack = pack;
     });
     e.items.forEach(x => { if (x.src) learnReceiptName(x); });
     const counted = new Set();
@@ -4444,6 +4604,10 @@ function setRecipeSort(v) {
 function sortRecipeNames(names) {
     const az = (a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' });
     const meta = n => recipeMeta[n] || {};
+    if (recipeSort === 'cheap') {
+        const cost = new Map(names.map(n => [n, recipeCost(n).cost || Infinity])); // bez żadnej ceny na końcu
+        return names.sort((a, b) => (cost.get(a) === cost.get(b) ? 0 : cost.get(a) - cost.get(b)) || az(a, b));
+    }
     if (recipeSort === 'popular') return names.sort((a, b) => (meta(b).added || 0) - (meta(a).added || 0) || az(a, b));
     if (recipeSort === 'longago') {
         // Najdawniej dodane najpierw; nigdy niedodane na końcu
@@ -4490,7 +4654,7 @@ function openRecipe(name) {
     openRecipeName = name;
     const m = recipeMeta[name] || {};
     const r = jsArg(name);
-    const amounts = m.amounts || {};
+    const amounts = m.amounts || {}, cost = recipeCost(name);
     const onList = ing => {
         const it = (shoppingData[ing.category] || []).find(i => i.name.toLowerCase() === ing.name.toLowerCase());
         return it && !it.completed;
@@ -4499,7 +4663,7 @@ function openRecipe(name) {
         <li>
             <span class="rs-dot" style="--c:${categoryColor(ing.category)}"></span>
             <span class="rs-ing">${escapeHtml(ing.name)}${qtyOf(ing) > 1 ? ` <b class="chip-qty">×${qtyOf(ing)}</b>` : ''}${onList(ing) ? '<small>na liście</small>' : ''}</span>
-            ${amounts[ing.name] ? `<span class="rs-amt">${escapeHtml(amounts[ing.name])}</span>` : ''}
+            ${amounts[ing.name] || cost.of[ing.name] ? `<span class="rs-amt">${escapeHtml(amounts[ing.name] || '')}${cost.of[ing.name] ? `<small>≈ ${fmtPLN(Math.max(0.01, cost.of[ing.name]))}</small>` : ''}</span>` : ''}
         </li>`).join('');
     const meta = [
         m.time ? `<span>${ICON_CLOCK}${fmtTime(m.time)}</span>` : '',
@@ -4516,6 +4680,7 @@ function openRecipe(name) {
         <div class="rs-cat">${escapeHtml(recipeCategoryOf(name))}</div>
         <h2 class="rs-title">${escapeHtml(name)}</h2>
         ${meta ? `<div class="rs-meta">${meta}</div>` : ''}
+        ${cost.cost ? `<div class="rs-cost"><b>≈ ${fmtZl(cost.cost)}</b><span>${m.servings ? `ok. ${fmtPLN(cost.cost / m.servings)} za porcję · ` : ''}całe opakowania ≈ ${fmtZl(cost.buy)}${cost.missing.length ? `<br>Bez ceny: ${escapeHtml(cost.missing.join(', '))}` : ''}</span></div>` : ''}
         <h4 class="rs-h">Składniki</h4>
         <ul class="rs-ings">${ings}</ul>
         ${m.extras ? `<p class="rs-extras"><b>Z domu:</b> ${escapeHtml(m.extras)}</p>` : ''}
@@ -4548,9 +4713,9 @@ function setRecipeFilter(f) {
 }
 
 function recipeCardHtml(rName) {
-    const r = jsArg(rName);
+    const r = jsArg(rName), cost = recipeCost(rName), words = recipeSearchWords();
     const chips = recipesData[rName].map(i =>
-        `<span class="chip" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}${qtyOf(i) > 1 ? ` <b class="chip-qty">×${qtyOf(i)}</b>` : ''}</span>`
+        `<span class="chip ${words.some(w => wordIn(i.name, w)) ? 'chip-hit' : ''}" style="--c:${categoryColor(i.category)}" title="${escapeHtml(i.category)}">${escapeHtml(i.name)}${qtyOf(i) > 1 ? ` <b class="chip-qty">×${qtyOf(i)}</b>` : ''}</span>`
     ).join('');
     return `
         <article class="recipe" onclick="openRecipe('${r}')">
@@ -4559,7 +4724,7 @@ function recipeCardHtml(rName) {
                 <button type="button" class="tool" title="Edytuj przepis" aria-label="Edytuj przepis" onclick="event.stopPropagation(); editRecipe('${r}')">${ICON_EDIT}</button>
                 <button type="button" class="tool del" title="Usuń przepis" aria-label="Usuń przepis" onclick="event.stopPropagation(); deleteRecipe('${r}')">${ICON_X}</button>
             </div>
-            ${recipeMetaLine(rName) || recipeStatsLine(rName) ? `<div class="recipe-meta">${recipeMetaLine(rName) ? `<span>${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</span>` : ''}${recipeStatsLine(rName) ? `<span class="recipe-stat" title="Ile razy dodano do zakupów · kiedy ostatnio">${ICON_CART}${escapeHtml(recipeStatsLine(rName))}</span>` : ''}</div>` : ''}
+            ${cost.cost || recipeMetaLine(rName) || recipeStatsLine(rName) ? `<div class="recipe-meta">${cost.cost ? `<span class="recipe-cost" title="Szacunkowy koszt zużytych składników${cost.missing.length ? `, bez: ${escapeHtml(cost.missing.join(', '))}` : ''}">≈ ${fmtZl(cost.cost)}${cost.missing.length ? '+' : ''}</span>` : ''}${recipeMetaLine(rName) ? `<span>${ICON_CLOCK}${escapeHtml(recipeMetaLine(rName))}</span>` : ''}${recipeStatsLine(rName) ? `<span class="recipe-stat" title="Ile razy dodano do zakupów · kiedy ostatnio">${ICON_CART}${escapeHtml(recipeStatsLine(rName))}</span>` : ''}</div>` : ''}
             ${plannedDishes.some(d => d.name === rName) ? '<span class="recipe-badge">na liście</span>' : ''}
             <div class="chips">${chips}</div>
             <button type="button" class="btn btn-soft" onclick="event.stopPropagation(); openAddSheet('${r}')">+ Dodaj do zakupów</button>
@@ -4575,7 +4740,9 @@ function renderRecipes() {
         sel.value = DEFAULT_RECIPE_CATEGORY;
     }
 
-    const names = sortRecipeNames(Object.keys(recipesData).filter(n => !isStaples(n)));
+    const words = recipeSearchWords();
+    const total = Object.keys(recipesData).filter(n => !isStaples(n));
+    const names = sortRecipeNames(total.filter(n => recipeMatches(n, words)));
     const groups = [...RECIPE_CATEGORIES, RECIPE_OTHER].map(cat => ({ cat, names: names.filter(n => recipeCategoryOf(n) === cat) }));
     if (recipeFilter !== 'all' && !groups.some(g => g.cat === recipeFilter && g.names.length) && !RECIPE_CATEGORIES.includes(recipeFilter)) recipeFilter = 'all';
 
@@ -4583,15 +4750,16 @@ function renderRecipes() {
     filters.innerHTML = chip('all', 'Wszystkie', names.length) +
         groups.filter(g => RECIPE_CATEGORIES.includes(g.cat) || g.names.length).map(g => chip(g.cat, g.cat, g.names.length)).join('');
 
-    const sorts = [['az', 'A–Z'], ['popular', 'Najczęściej'], ['longago', 'Dawno nie było']];
-    document.getElementById('recipeSort').innerHTML = '<span>Sortuj:</span>' + sorts.map(([k, l]) =>
+    const sorts = [['az', 'A–Z'], ['cheap', 'Najtańsze'], ['popular', 'Najczęściej'], ['longago', 'Dawno nie było']];
+    document.getElementById('recipeSort').innerHTML = sorts.map(([k, l]) =>
         `<button type="button" class="${recipeSort === k ? 'active' : ''}" aria-pressed="${recipeSort === k}" onclick="setRecipeSort('${k}')">${l}</button>`).join('');
 
     if (names.length === 0) {
-        grid.innerHTML = '<div class="muted-note">Brak zapisanych przepisów.</div>';
+        grid.innerHTML = `<div class="muted-note">${total.length ? `Żaden przepis nie pasuje do „${escapeHtml(document.getElementById('globalSearchInput').value.trim())}”.` : 'Brak zapisanych przepisów.'}</div>`;
         return;
     }
-    if (recipeFilter === 'all') {
+    // Szukanie pokazuje trafienia z innych kategorii, gdy w wybranej nic nie ma
+    if (recipeFilter === 'all' || (words.length && !groups.some(g => g.cat === recipeFilter && g.names.length))) {
         grid.innerHTML = groups.filter(g => g.names.length).map(g => `
             <h3 class="recipe-group">${escapeHtml(g.cat)} <span>${g.names.length}</span></h3>
             <div class="recipes-grid">${g.names.map(recipeCardHtml).join('')}</div>`).join('');
@@ -4614,6 +4782,23 @@ function escapeHtml(text) {
 
 loadLocalFallback();
 if (familyCode()) pull(); else askFamilyCode();
+
+// Aplikacja trzymana w telefonie (sw.js): szybki start z ikony, także bez internetu
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+    navigator.serviceWorker.addEventListener('message', e => {
+        if (e.data === 'new-version') showToast('Jest nowa wersja aplikacji', 'Odśwież', () => location.reload());
+    });
+    navigator.serviceWorker.startMessages();
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+// Firefox na Androidzie po powrocie do aplikacji potrafi nie narysować strony: wymuszamy ponowne rysowanie
+function repaint() {
+    if (document.hidden) return;
+    document.body.style.opacity = '0.999';
+    setTimeout(() => { document.body.style.opacity = ''; }, 80);
+}
+document.addEventListener('visibilitychange', repaint);
+window.addEventListener('pageshow', repaint);
 </script>
 
 </body>
