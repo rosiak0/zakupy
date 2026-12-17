@@ -933,7 +933,9 @@
         .recipe-meta > span { display: inline-flex; align-items: center; gap: 6px; }
         .recipe-meta svg { width: 14px; height: 14px; }
         .recipe-sort { display: flex; align-items: center; gap: 4px; margin: -6px 0 14px; font-size: 0.8rem; color: var(--faint); }
-        .recipe-sort { flex-wrap: wrap; gap: 2px; }
+        .recipe-sort { gap: 2px; overflow-x: auto; scrollbar-width: none; }
+        .recipe-sort::-webkit-scrollbar { display: none; }
+        .recipe-sort button { flex-shrink: 0; }
         .recipe-cost { color: var(--text); font-weight: 700; }
         .rs-cost { display: flex; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; background: var(--surface-2); border-radius: 14px; }
         .rs-cost b { font-size: 1.25rem; font-weight: 800; white-space: nowrap; }
@@ -1640,7 +1642,7 @@ const STAPLES = '★ Stałe zakupy'; // pierwsza zakładka (Biedronka)
 const isStaples = name => typeof name === 'string' && name.startsWith(STAPLES_PREFIX);
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
-let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | cheap | popular | longago
+let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | fast | cheap | popular | longago
 function recipeCategoryOf(name) {
     const c = recipeMeta[name] && recipeMeta[name].category;
     return RECIPE_CATEGORIES.includes(c) ? c : RECIPE_OTHER;
@@ -4604,6 +4606,10 @@ function setRecipeSort(v) {
 function sortRecipeNames(names) {
     const az = (a, b) => a.localeCompare(b, 'pl', { sensitivity: 'base' });
     const meta = n => recipeMeta[n] || {};
+    if (recipeSort === 'fast') {
+        const time = n => meta(n).time || 1e9; // bez podanego czasu na końcu
+        return names.sort((a, b) => time(a) - time(b) || az(a, b));
+    }
     if (recipeSort === 'cheap') {
         const cost = new Map(names.map(n => [n, recipeCost(n).cost || Infinity])); // bez żadnej ceny na końcu
         return names.sort((a, b) => (cost.get(a) === cost.get(b) ? 0 : cost.get(a) - cost.get(b)) || az(a, b));
@@ -4750,9 +4756,11 @@ function renderRecipes() {
     filters.innerHTML = chip('all', 'Wszystkie', names.length) +
         groups.filter(g => RECIPE_CATEGORIES.includes(g.cat) || g.names.length).map(g => chip(g.cat, g.cat, g.names.length)).join('');
 
-    const sorts = [['az', 'A–Z'], ['cheap', 'Najtańsze'], ['popular', 'Najczęściej'], ['longago', 'Dawno nie było']];
-    document.getElementById('recipeSort').innerHTML = sorts.map(([k, l]) =>
+    const sorts = [['az', 'A–Z'], ['fast', 'Najszybsze'], ['cheap', 'Najtańsze'], ['popular', 'Najczęściej'], ['longago', 'Dawno nie było']];
+    const sortBox = document.getElementById('recipeSort'), sortScroll = sortBox.scrollLeft;
+    sortBox.innerHTML = sorts.map(([k, l]) =>
         `<button type="button" class="${recipeSort === k ? 'active' : ''}" aria-pressed="${recipeSort === k}" onclick="setRecipeSort('${k}')">${l}</button>`).join('');
+    sortBox.scrollLeft = sortScroll;
 
     if (names.length === 0) {
         grid.innerHTML = `<div class="muted-note">${total.length ? `Żaden przepis nie pasuje do „${escapeHtml(document.getElementById('globalSearchInput').value.trim())}”.` : 'Brak zapisanych przepisów.'}</div>`;
