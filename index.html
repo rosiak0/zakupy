@@ -619,6 +619,14 @@
         .view-staples .planned { display: none; }
         .staples { display: none; margin-top: 10px; }
         .staples.open { display: block; animation: fadeIn 0.18s ease-out; }
+        .staples .recipe-filters { margin-bottom: 14px; }
+        .staples.editing .recipe-filters { display: none; }
+        .rf.rf-add { color: var(--accent); }
+        .recipe-form:not(.staples-mode) .rf-staples-only { display: none; }
+        .recipe-form.staples-mode .rf-staples-only { display: block; }
+        .recipe-form.staples-mode .form-label.rf-staples-only { display: flex; }
+        .recipe-form.staples-mode .link-btn.rf-staples-only { margin: 12px auto 0; }
+        .recipe-form.staples-mode .rf-staples-only[hidden] { display: none; }
         .staples-sub { margin: -4px 2px 12px; color: var(--faint); font-size: 0.88rem; }
         .staples-pick { background: var(--surface); border-radius: 18px; padding: 6px 10px 12px; }
         .staples-pick .as-list { overflow: visible; }
@@ -864,6 +872,21 @@
         }
         .rs-tip { margin-top: 20px; padding: 12px 14px; border-radius: 14px; background: var(--surface-2); font-size: 0.9rem; line-height: 1.45; color: var(--muted); }
         .rs-tip b { display: block; margin-bottom: 3px; color: var(--text); font-size: 0.8rem; }
+        /* Podmiana produktu podczas zakupów */
+        .in-trip .item-main { -webkit-touch-callout: none; }
+        .item-sub { color: var(--accent); font-size: 0.78rem; font-weight: 600; margin-top: 1px; }
+        .in-cart .item-sub { color: var(--faint); }
+        .trip-hint { margin: 8px 2px 0; color: var(--muted); font-size: 0.85rem; }
+        #subSheet { display: flex; flex-direction: column; max-height: 88vh; max-height: 88dvh; }
+        .sub-top { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; }
+        .sub-top .item-form-head { flex: 1; min-width: 0; }
+        .sub-top .stepper { background: var(--surface-2); }
+        .sub-search { flex-shrink: 0; margin: 0 6px; width: calc(100% - 12px); }
+        .sub-list { list-style: none; margin: 8px 0 0; padding: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+        .sub-list .sg { width: 100%; text-align: left; }
+        .sub-new { display: flex; gap: 8px; padding: 6px; }
+        .sub-new select { flex: 1; min-width: 0; }
+
         /* Wybór składników przy dodawaniu przepisu */
         #addBackdrop { z-index: 62; }
         #addSheet { z-index: 63; display: flex; flex-direction: column; max-height: 90vh; max-height: 90dvh; }
@@ -1079,14 +1102,22 @@
 
         <div class="recipe-form">
             <h3 id="recipeFormHeader">Nowy przepis</h3>
-            <p class="form-hint" id="staplesHint" hidden>Dodaj produkty kupowane za każdym razem, ustaw ilości i zapisz.</p>
+            <label class="form-label rf-staples-only">Nazwa zakładki
+                <input type="text" id="staplesName" class="field" maxlength="24" placeholder="np. Chemia, Apteka" autocomplete="off">
+            </label>
+            <label class="form-label rf-staples-only">Co jest zaznaczone na początku
+                <select id="staplesMode">
+                    <option value="all">Wszystko: kupuję zawsze</option>
+                    <option value="check">Nic: zaznaczam braki</option>
+                </select>
+            </label>
             <div class="form-row rf-recipe-only">
                 <input type="text" id="newRecipeName" class="field" placeholder="Nazwa dania, np. Spaghetti Carbonara">
                 <select id="newRecipeCategory" class="recipe-cat-select" aria-label="Kategoria przepisu"></select>
             </div>
             <div class="form-row">
                 <input type="text" id="recipeIngredientInput" class="field" placeholder="Składnik…" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="ingSuggestList">
-                <button type="button" onclick="handleAddRecipeIngredient()" class="btn">+ Składnik</button>
+                <button type="button" onclick="handleAddRecipeIngredient()" class="btn" id="addIngredientBtn">+ Składnik</button>
             </div>
 
             <ul class="suggest ing-suggest" id="ingSuggestList" role="listbox"></ul>
@@ -1125,13 +1156,14 @@
                 <button type="button" onclick="saveNewRecipe()" id="saveRecipeBtn" class="btn btn-accent btn-grow">Zapisz przepis</button>
                 <button type="button" onclick="cancelEditRecipe()" id="cancelEditBtn" class="btn btn-ghost" style="display: none;">Anuluj edycję</button>
             </div>
+            <button type="button" class="link-btn danger-link rf-staples-only" id="staplesDelete" onclick="deleteStaplesTab()">Usuń zakładkę</button>
         </div>
     </section>
 
     <!-- Stałe zakupy -->
     <section class="staples" id="staplesSection">
         <div class="section-head"><h2>Stałe zakupy</h2></div>
-        <p class="staples-sub">Produkty kupowane za każdym razem. Odznacz to, czego tym razem nie trzeba, i dodaj resztę na listę.</p>
+        <div class="recipe-filters" id="staplesTabs" role="tablist" aria-label="Zakładki stałych zakupów"></div>
         <div id="staplesBody"></div>
         <div id="staplesEditHost"></div>
     </section>
@@ -1210,6 +1242,16 @@
         <button type="button" class="btn btn-accent btn-grow" id="addSheetGo" onclick="confirmAddSheet()"></button>
         <button type="button" class="btn btn-ghost" onclick="closeAddSheet()">Anuluj</button>
     </div>
+</div>
+
+<!-- Podmiana produktu podczas zakupów -->
+<div class="sheet-backdrop" id="subBackdrop" onclick="closeSubSheet()"></div>
+<div class="sheet" id="subSheet" role="dialog" aria-modal="true" aria-label="Podmiana produktu">
+    <div class="sheet-grip"></div>
+    <div class="sub-top" id="subTop"></div>
+    <input type="search" id="subSearch" class="field sub-search" placeholder="Szukaj produktu…" aria-label="Szukaj zamiennika" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderSubList()">
+    <ul class="sub-list" id="subList"></ul>
+    <button type="button" class="btn btn-ghost sheet-cancel" onclick="closeSubSheet()">Anuluj</button>
 </div>
 
 <!-- Podsumowanie zakupów -->
@@ -1499,7 +1541,11 @@ const HISTORY_MAX = 100;
 const RECIPE_CATEGORIES = ['Śniadania', 'Zupy', 'Dania główne', 'Na słodko'];
 const RECIPE_OTHER = 'Inne';
 // Stałe zakupy trzymamy jako ukryty „przepis” — zmiana nazwy produktu aktualizuje je razem z przepisami
-const STAPLES = '★ Stałe zakupy';
+// Każda zakładka „Stałych” to osobny taki „przepis” z przedrostkiem ★. W recipeMeta ma:
+// label (nazwa), mode: 'check' = nic nie zaznaczone na starcie („sprawdzam, czego brakuje”), created
+const STAPLES_PREFIX = '★ ';
+const STAPLES = '★ Stałe zakupy'; // pierwsza zakładka (Biedronka)
+const isStaples = name => typeof name === 'string' && name.startsWith(STAPLES_PREFIX);
 const DEFAULT_RECIPE_CATEGORY = 'Dania główne';
 let recipeFilter = 'all'; // filtr w zakładce Przepisy (tylko na tym urządzeniu)
 let recipeSort = localStorage.getItem('app_recipe_sort') || 'az'; // az | popular | longago
@@ -1589,7 +1635,11 @@ function setView(view) {
     document.getElementById('navRecipes').classList.toggle('active', recipes);
     document.getElementById('navStaples').classList.toggle('active', staples);
     document.getElementById('navList').classList.toggle('active', !recipes && !staples);
-    if (staples) { staplesOverride.clear(); renderStaples(); }
+    if (staples) {
+        // Zaznaczenia w „sprawdzam, czego brakuje” zostają: można obejść dom i wrócić
+        [...staplesOverride.keys()].forEach(k => { if (!staplesCheck(k.split('\u241F')[0])) staplesOverride.delete(k); });
+        renderStaples();
+    }
     window.scrollTo(0, 0);
 }
 
@@ -1614,7 +1664,7 @@ function closeMenu() {
 }
 
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (addSheetRecipe) { closeAddSheet(); return; } closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
+    if (e.key === 'Escape') { if (subTarget) { closeSubSheet(); return; } if (addSheetRecipe) { closeAddSheet(); return; } closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
 });
 
 function openAddCategory() {
@@ -2183,7 +2233,7 @@ function cancelGlobalItem() {
 
 // ===== Przepisy =====
 function editRecipe(recipeName) {
-    setStaplesMode(recipeName === STAPLES);
+    setStaplesMode(isStaples(recipeName));
     editingRecipeName = recipeName;
     tempRecipeIngredients = JSON.parse(JSON.stringify(recipesData[recipeName] || []));
 
@@ -2191,12 +2241,12 @@ function editRecipe(recipeName) {
     const rc = recipeCategoryOf(recipeName);
     document.getElementById('newRecipeCategory').value = rc === RECIPE_OTHER ? DEFAULT_RECIPE_CATEGORY : rc;
     fillRecipeDetailsForm(recipeMeta[recipeName] || {});
-    document.getElementById('recipeFormHeader').textContent = recipeName === STAPLES ? 'Stałe zakupy' : `Edycja: ${recipeName}`;
-    document.getElementById('saveRecipeBtn').textContent = recipeName === STAPLES ? 'Zapisz stałe zakupy' : 'Zapisz zmiany';
+    document.getElementById('recipeFormHeader').textContent = isStaples(recipeName) ? (recipesData[recipeName] ? `Edycja: ${staplesLabel(recipeName)}` : 'Nowa zakładka') : `Edycja: ${recipeName}`;
+    document.getElementById('saveRecipeBtn').textContent = isStaples(recipeName) ? 'Zapisz zakładkę' : 'Zapisz zmiany';
     document.getElementById('cancelEditBtn').style.display = '';
 
     renderTempIngredients();
-    if (recipeName === STAPLES) { if (currentView() !== 'staples') setView('staples'); }
+    if (isStaples(recipeName)) { if (currentView() !== 'staples') setView('staples'); }
     else if (!isRecipesView()) setView('recipes');
     document.querySelector('.recipe-form').scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
@@ -2204,17 +2254,22 @@ function editRecipe(recipeName) {
 function setStaplesMode(on) {
     const form = document.querySelector('.recipe-form');
     form.classList.toggle('staples-mode', on);
-    document.getElementById('staplesHint').hidden = !on;
+    document.getElementById('recipeIngredientInput').placeholder = on ? 'Produkt…' : 'Składnik…';
+    document.getElementById('addIngredientBtn').textContent = on ? '+ Produkt' : '+ Składnik';
     // Formularz przepisu na czas edycji przenosimy do zakładki „Stałe”
     (on ? document.getElementById('staplesEditHost') : document.getElementById('recipesSection')).appendChild(form);
     document.getElementById('staplesSection').classList.toggle('editing', on);
 }
 
 // Edycja stałych zakupów; za pierwszym razem podpowiadamy najczęściej kupowane produkty
-function editStaples() {
-    const fresh = !recipesData[STAPLES];
-    editRecipe(STAPLES);
-    if (fresh) {
+function editStaples(key = currentStaples()) {
+    const fresh = !recipesData[key];
+    editRecipe(key);
+    const isNew = key === NEW_STAPLES;
+    document.getElementById('staplesName').value = isNew ? '' : staplesLabel(key);
+    document.getElementById('staplesMode').value = isNew || staplesCheck(key) ? 'check' : 'all';
+    document.getElementById('staplesDelete').hidden = fresh;
+    if (fresh && key === STAPLES) {
         tempRecipeIngredients = allItems().filter(i => i.bought > 0)
             .sort((a, b) => b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' }))
             .slice(0, 12)
@@ -2223,6 +2278,37 @@ function editStaples() {
         renderTempIngredients();
         if (tempRecipeIngredients.length) showToast('Podpowiedź: najczęściej kupowane. Usuń zbędne i zapisz.');
     }
+}
+
+// Zapis zakładki z formularza: zwraca klucz albo null, gdy nazwa jest zła
+function saveStaplesSettings() {
+    const label = document.getElementById('staplesName').value.trim();
+    if (!label) { alert('Podaj nazwę zakładki, np. Chemia.'); return null; }
+    if (staplesTabs().some(k => k !== editingRecipeName && foldText(staplesLabel(k)) === foldText(label))) {
+        alert(`Zakładka „${label}” już istnieje.`);
+        return null;
+    }
+    let key = editingRecipeName;
+    if (key === NEW_STAPLES) {
+        key = STAPLES_PREFIX + label;
+        for (let n = 2; recipesData[key]; n++) key = `${STAPLES_PREFIX}${label} ${n}`;
+    }
+    const prev = recipeMeta[key] || {};
+    recipeMeta[key] = { ...prev, label, mode: document.getElementById('staplesMode').value, created: prev.created || new Date().toISOString() };
+    return key;
+}
+
+function deleteStaplesTab() {
+    const key = editingRecipeName;
+    if (!isStaples(key) || !recipesData[key]) return;
+    if (!confirm(`Usunąć zakładkę „${staplesLabel(key)}”? Produkty zostaną w bazie i na liście zakupów.`)) return;
+    delete recipesData[key];
+    delete recipeMeta[key];
+    cancelEditRecipe();
+    saveToCloud();
+    render();
+    window.scrollTo(0, 0);
+    showToast('Zakładka usunięta');
 }
 
 // Kolejność jak na liście: kategorie (alejki sklepu), potem produkty w kategorii
@@ -2237,17 +2323,36 @@ function sortByStore(ings) {
 }
 
 // --- Zakładka „Stałe” ---
-const staplesOverride = new Map(); // ręczne (od)znaczenia w zakładce, do czasu dodania
-const ingKey = ing => ing.category + '\u241F' + ing.name.toLowerCase();
+const NEW_STAPLES = STAPLES_PREFIX; // edycja zakładki, której jeszcze nie zapisano
+const STAPLES_TAB_KEY = LSP + 'app_staples_tab';
+const staplesOverride = new Map(); // ręczne (od)znaczenia w zakładkach, do czasu dodania
+const ingKey = (tab, ing) => [tab, ing.category, ing.name.toLowerCase()].join('\u241F');
+const staplesLabel = key => (recipeMeta[key] && recipeMeta[key].label) || (key === STAPLES ? 'Biedronka' : key.slice(STAPLES_PREFIX.length));
+const staplesCheck = key => !!recipeMeta[key] && recipeMeta[key].mode === 'check';
+function staplesTabs() {
+    const order = k => k === STAPLES ? '' : (recipeMeta[k] && recipeMeta[k].created) || '~';
+    return Object.keys(recipesData).filter(isStaples).sort((a, b) => order(a).localeCompare(order(b)) || a.localeCompare(b, 'pl'));
+}
+function currentStaples() {
+    const tabs = staplesTabs(), saved = localStorage.getItem(STAPLES_TAB_KEY);
+    return tabs.includes(saved) ? saved : tabs[0] || STAPLES;
+}
+function openStaplesTab(key) {
+    localStorage.setItem(STAPLES_TAB_KEY, key);
+    renderStaples();
+}
 function defaultSel(ing) {
     const it = findItem(ing.category, ing.name);
     if (it && !it.completed) return true;
     return !(it && (it.home || 0) >= HOME_AFTER);
 }
-function staplesSel() {
-    // Produkt, który już jest na liście, domyślnie pomijamy (żeby nie podwajać ilości)
-    return (recipesData[STAPLES] || []).map(ing => {
-        if (staplesOverride.has(ingKey(ing))) return staplesOverride.get(ingKey(ing));
+function staplesSel(tab = currentStaples()) {
+    const check = staplesCheck(tab);
+    return (recipesData[tab] || []).map(ing => {
+        const k = ingKey(tab, ing);
+        if (staplesOverride.has(k)) return staplesOverride.get(k);
+        if (check) return false;
+        // Produkt, który już jest na liście, domyślnie pomijamy (żeby nie podwajać ilości)
         const it = findItem(ing.category, ing.name);
         return it && !it.completed ? false : defaultSel(ing);
     });
@@ -2256,25 +2361,41 @@ function staplesSel() {
 function renderStaples() {
     if (currentView() !== 'staples') return;
     const body = document.getElementById('staplesBody');
-    const ings = recipesData[STAPLES];
-    if (!ings || !ings.length) {
+    const tab = currentStaples(), tabs = staplesTabs(), check = staplesCheck(tab);
+    const tabsBox = document.getElementById('staplesTabs'), scroll = tabsBox.scrollLeft;
+    tabsBox.innerHTML = tabs.map(k => {
+        // Liczba przy „sprawdzam”: ile rzeczy zaznaczono, a jeszcze nie dodano
+        const n = staplesCheck(k) ? staplesSel(k).filter(Boolean).length : 0;
+        return `<button type="button" role="tab" aria-selected="${k === tab}" class="rf ${k === tab ? 'active' : ''}" onclick="openStaplesTab('${jsArg(k)}')">${escapeHtml(staplesLabel(k))}${n ? `<span>${n}</span>` : ''}</button>`;
+    }).join('') + `<button type="button" class="rf rf-add" onclick="editStaples(NEW_STAPLES)">+ Zakładka</button>`;
+    tabsBox.scrollLeft = scroll;
+
+    const ings = recipesData[tab];
+    if (!ings) {
         body.innerHTML = `<div class="staples-pick"><p class="muted-note">Nie ma jeszcze stałych zakupów. Utwórz listę — na start podpowiem najczęściej kupowane produkty.</p></div>
             <div class="staples-go"><button type="button" class="btn btn-accent" onclick="editStaples()">Utwórz listę stałych zakupów</button></div>`;
         return;
     }
+    if (!ings.length) {
+        body.innerHTML = `<div class="staples-pick"><p class="muted-note">Ta zakładka jest jeszcze pusta.</p></div>
+            <div class="staples-go"><button type="button" class="btn btn-accent" onclick="editStaples()">Dodaj produkty</button></div>`;
+        return;
+    }
     const sorted = sortByStore(ings);
-    if (!sameJSON(sorted, ings)) recipesData[STAPLES] = sorted;
-    const sel = staplesSel();
+    if (!sameJSON(sorted, ings)) recipesData[tab] = sorted;
+    const sel = staplesSel(tab);
     const n = sel.filter(Boolean).length;
+    const allOn = ings.every(ing => { const it = findItem(ing.category, ing.name); return it && !it.completed; });
     body.innerHTML = `
-        <div class="staples-pick"><ul class="as-list">${ingRowsHtml(STAPLES, sel, 'toggleStaple')}</ul></div>
-        <div class="staples-go"><button type="button" class="btn btn-accent" onclick="addStaples()" ${n ? '' : 'disabled'}>${n ? `Dodaj ${n} ${plProdukt(n)} do listy` : ings.every(ing => { const it = findItem(ing.category, ing.name); return it && !it.completed; }) ? 'Wszystko jest już na liście' : 'Nic nie zaznaczono'}</button></div>
-        <button type="button" class="link-btn staples-edit" onclick="editStaples()">Edytuj stałe zakupy</button>`;
+        <p class="staples-sub">${check ? 'Zaznacz to, czego brakuje w domu, i dodaj na listę.' : 'Odznacz to, czego tym razem nie trzeba, i dodaj resztę na listę.'}</p>
+        <div class="staples-pick"><ul class="as-list">${ingRowsHtml(tab, sel, 'toggleStaple')}</ul></div>
+        <div class="staples-go"><button type="button" class="btn btn-accent" onclick="addStaples()" ${n ? '' : 'disabled'}>${n ? `Dodaj ${n} ${plProdukt(n)} do listy` : allOn ? 'Wszystko jest już na liście' : check ? 'Zaznacz, czego brakuje' : 'Nic nie zaznaczono'}</button></div>
+        <button type="button" class="link-btn staples-edit" onclick="editStaples()">Edytuj zakładkę „${escapeHtml(staplesLabel(tab))}”</button>`;
 }
 
 // Ilość w stałych zakupach (zapamiętywana na stałe, wspólna dla telefonów)
 function changeStapleQty(i, d) {
-    const ing = (recipesData[STAPLES] || [])[i];
+    const ing = (recipesData[currentStaples()] || [])[i];
     if (!ing) return;
     setQty(ing, qtyOf(ing) + d);
     saveToCloud();
@@ -2282,18 +2403,17 @@ function changeStapleQty(i, d) {
 }
 
 function toggleStaple(i) {
-    const ing = recipesData[STAPLES][i];
+    const tab = currentStaples(), ing = (recipesData[tab] || [])[i];
     if (!ing) return;
-    const sel = staplesSel();
-    staplesOverride.set(ingKey(ing), !sel[i]);
+    staplesOverride.set(ingKey(tab, ing), !staplesSel(tab)[i]);
     renderStaples();
 }
 
 function addStaples() {
-    const sel = staplesSel();
+    const tab = currentStaples(), sel = staplesSel(tab);
     if (!sel.some(Boolean)) return;
-    staplesOverride.clear();
-    addToShopping(STAPLES, sel);
+    recipesData[tab].forEach(ing => staplesOverride.delete(ingKey(tab, ing)));
+    addToShopping(tab, sel);
 }
 
 function cancelEditRecipe() {
@@ -2482,26 +2602,24 @@ function pushTempIngredient(category, name) {
 
 function saveNewRecipe() {
     const nameInput = document.getElementById('newRecipeName');
-    const recipeName = nameInput.value.trim();
+    const staplesEdit = isStaples(editingRecipeName);
+    const recipeName = staplesEdit ? saveStaplesSettings() : nameInput.value.trim();
+    if (staplesEdit && !recipeName) return;
     if (!recipeName) {
         alert("Podaj nazwę przepisu!");
         return;
     }
-    if (recipeName === STAPLES && tempRecipeIngredients.length === 0) {
-        delete recipesData[STAPLES];
-        cancelEditRecipe();
-        saveToCloud();
-        render();
-        showToast('Lista stałych zakupów jest pusta');
+    if (!staplesEdit && isStaples(recipeName)) {
+        alert('Nazwa przepisu nie może zaczynać się od „★ ”.');
         return;
     }
-    if (tempRecipeIngredients.length === 0) {
+    if (!staplesEdit && tempRecipeIngredients.length === 0) {
         alert("Dodaj przynajmniej jeden składnik do przepisu!");
         return;
     }
 
     const prevMeta = recipeMeta[editingRecipeName || recipeName] || {};
-    if (editingRecipeName && editingRecipeName !== recipeName) {
+    if (!staplesEdit && editingRecipeName && editingRecipeName !== recipeName) {
         delete recipesData[editingRecipeName];
         delete recipeMeta[editingRecipeName];
         plannedDishes.forEach(d => { if (d.name === editingRecipeName) d.name = recipeName; });
@@ -2522,13 +2640,14 @@ function saveNewRecipe() {
         }
     });
 
-    recipesData[recipeName] = (recipeName === STAPLES ? sortByStore(tempRecipeIngredients) : tempRecipeIngredients).map(({ price, ...ing }) => ing);
-    if (recipeName !== STAPLES) recipeMeta[recipeName] = readRecipeDetailsForm(prevMeta, recipesData[recipeName]);
+    recipesData[recipeName] = (staplesEdit ? sortByStore(tempRecipeIngredients) : tempRecipeIngredients).map(({ price, ...ing }) => ing);
+    if (staplesEdit) localStorage.setItem(STAPLES_TAB_KEY, recipeName);
+    else recipeMeta[recipeName] = readRecipeDetailsForm(prevMeta, recipesData[recipeName]);
 
     cancelEditRecipe();
     saveToCloud();
     render();
-    if (recipeName === STAPLES) { window.scrollTo(0, 0); showToast('✓ Zapisano stałe zakupy'); }
+    if (staplesEdit) { window.scrollTo(0, 0); showToast(`✓ Zapisano: ${staplesLabel(recipeName)}`); }
     else showToast(`✓ Zapisano przepis: ${recipeName}`);
 }
 
@@ -2579,7 +2698,7 @@ function renderAddSheet() {
 function ingRowsHtml(name, sel, toggleFn) {
     const ings = recipesData[name] || [];
     const amounts = (recipeMeta[name] || {}).amounts || {};
-    const st = name === STAPLES;
+    const st = isStaples(name), check = st && staplesCheck(name);
     return ings.map((ing, i) => {
         const it = findItem(ing.category, ing.name);
         const on = sel[i];
@@ -2588,11 +2707,13 @@ function ingRowsHtml(name, sel, toggleFn) {
         if (it && !it.completed) {
             cls = 'list';
             note = on ? `na liście ×${qtyOf(it)} → ×${Math.min(MAX_QTY, qtyOf(it) + q)}` : st ? `już na liście${qtyOf(it) > 1 ? ` ×${qtyOf(it)}` : ''}` : `na liście ×${qtyOf(it)}`;
+        } else if (check) {
+            note = '';
         } else if (!on) {
             const usual = it && (it.home || 0) >= HOME_AFTER;
             note = st ? (usual ? 'zwykle pomijane' : 'pomiń') : (usual ? 'zwykle w domu' : 'w domu');
         }
-        const sub = [!st && q > 1 ? `×${q}` : '', amounts[ing.name] || ''].filter(Boolean).join(' · ');
+        const sub = [!st && q > 1 ? `×${q}` : '', amounts[ing.name] || '', check && it && it.last ? `kupione ${fmtAgo(it.last)}` : ''].filter(Boolean).join(' · ');
         const head = st && (i === 0 || ings[i - 1].category !== ing.category)
             ? `<li class="as-cat" style="--c:${categoryColor(ing.category)}">${escapeHtml(ing.category)}</li>` : '';
         const stepper = st ? `<div class="stepper" role="group" aria-label="Ilość">
@@ -2634,6 +2755,7 @@ function confirmAddSheet() {
 function addToShopping(recipeName, selected) {
     const ingredients = recipesData[recipeName];
     if (!ingredients) return;
+    const st = isStaples(recipeName), check = st && staplesCheck(recipeName);
 
     let added = 0, atHome = 0;
     ingredients.forEach((ing, idx) => {
@@ -2642,6 +2764,7 @@ function addToShopping(recipeName, selected) {
         const q = qtyOf(ing);
         const wanted = !selected || selected[idx] !== false;
         if (!wanted) {
+            if (check) return; // „sprawdzam, czego brakuje”: brak zaznaczenia niczego nie uczy
             atHome++;
             // Jest w domu: nie dodajemy, ale zapamiętujemy (tylko gdy nie ma go już na liście)
             if (existing && existing.completed) existing.home = (existing.home || 0) + 1;
@@ -2667,7 +2790,7 @@ function addToShopping(recipeName, selected) {
         added++;
     });
 
-    if (recipeName !== STAPLES && !plannedDishes.some(d => d.name === recipeName)) {
+    if (!st && !plannedDishes.some(d => d.name === recipeName)) {
         plannedDishes.push({ name: recipeName });
         // Statystyka: liczymy raz na zakupy (ponowne dodanie tego samego dania to tylko większa porcja)
         const m = recipeMeta[recipeName] = recipeMeta[recipeName] || {};
@@ -2677,16 +2800,19 @@ function addToShopping(recipeName, selected) {
 
     saveToCloud();
     render();
-    showToast(`✓ ${recipeName === STAPLES ? 'Stałe zakupy' : recipeName}: ${added} ${recipeName === STAPLES ? 'dodano' : 'skł. dodano'}${atHome ? ` · ${atHome} ${recipeName === STAPLES ? 'pominięto' : 'w domu'}` : ''}`);
+    showToast(`✓ ${st ? staplesLabel(recipeName) : recipeName}: ${added} ${st ? 'dodano' : 'skł. dodano'}${atHome ? ` · ${atHome} ${st ? 'pominięto' : 'w domu'}` : ''}`);
 }
 
 // Ile składników dania jest jeszcze do kupienia
 function dishStatus(name) {
     const ings = recipesData[name] || [];
+    const subs = listItems().filter(e => e.item.sub);
     let left = 0;
     ings.forEach(ing => {
         const item = (shoppingData[ing.category] || []).find(i => (typeof i === 'string' ? i : i.name).toLowerCase() === ing.name.toLowerCase());
-        if (item && item.completed === false && !inCart(ing.category, item.name)) left++;
+        if (item && item.completed === false) { if (!inCart(ing.category, item.name)) left++; return; }
+        // Składnik podmieniony: danie czeka na zamiennik
+        if (subs.some(e => !e.inCart && e.item.sub.of.some(o => sameItem(o, ing.category, ing.name)))) left++;
     });
     return { left, total: ings.length };
 }
@@ -2734,7 +2860,7 @@ function startNewShopping() {
     if (!remaining && !plannedDishes.length) { alert(msg); return; }
     if (confirm(remaining ? msg : 'Wyczyścić listę dań?')) {
         Object.keys(shoppingData).forEach(cat => {
-            shoppingData[cat] = normalizeItems(cat).map(i => ({ ...i, completed: true })); // ilość i cena zostają
+            shoppingData[cat] = normalizeItems(cat).map(({ sub, ...i }) => ({ ...i, completed: true })); // ilość i cena zostają
         });
         plannedDishes = [];
         trip = null;
@@ -2773,11 +2899,17 @@ function toggleItem(category, index, el) {
 function removeFromList(category, index) {
     const item = normalizeItems(category)[index];
     if (!item || item.completed) return;
+    const sub = item.sub;
     item.completed = true;
+    delete item.sub;
     saveToCloud();
     render();
     const name = item.name;
-    showToast(`Zdjęto z listy: ${name}`, 'Cofnij', () => undoCross(category, name));
+    showToast(`Zdjęto z listy: ${name}`, 'Cofnij', () => {
+        const again = findItem(category, name);
+        if (again && sub) again.sub = sub;
+        undoCross(category, name);
+    });
 }
 
 function changeQty(category, index, delta) {
@@ -2853,6 +2985,9 @@ function saveItemSheet() {
     if (price === null || price === 0) delete item.price; else item.price = price;
     // Przepisy korzystające z tego artykułu dostają nową nazwę
     if (oldName !== newName) {
+        Object.values(shoppingData).flat().forEach(i => [...(i.alt || []), ...(i.sub ? i.sub.of : [])].forEach(o => {
+            if (sameItem(o, editingItem.category, oldName)) o.n = newName;
+        }));
         Object.values(recipesData).forEach(ings => ings.forEach(ing => {
             if (ing.category === editingItem.category && ing.name.toLowerCase() === oldName.toLowerCase()) ing.name = newName;
         }));
@@ -2918,14 +3053,15 @@ function itemRowHtml(category, item, index) {
     const price = priceOf(item);
     const priceLine = price ? `<span class="item-price">${q > 1 ? `${q} × ${fmtPLN(price)} = ${fmtPLN(q * price)}` : fmtPLN(price)}</span>` : '';
     const nm = jsArg(item.name);
+    const subLine = item.sub ? `<span class="item-sub">zamiast: ${escapeHtml(subNames(item))}</span>` : '';
     if (trip) {
         // Zakupy: dotknięcie = do koszyka / z koszyka
         const c = inCart(category, item.name);
         return `
-        <li class="item ${c ? 'is-done in-cart' : ''}" data-key="${key}">
+        <li class="item in-trip ${c ? 'is-done in-cart' : ''}" data-key="${key}">
             <button type="button" class="item-main" onclick="toggleCart('${cat}', '${nm}')" title="${c ? 'Wyjmij z koszyka' : 'Do koszyka'}">
                 <span class="cb">${ICON_CHECK}</span>
-                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${c ? '' : priceLine}</span>
+                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${subLine}${c ? '' : priceLine}</span>
                 ${q > 1 ? `<span class="item-qty-badge">×${q}</span>` : ''}
             </button>
         </li>`;
@@ -2934,7 +3070,7 @@ function itemRowHtml(category, item, index) {
     return `
         <li class="item plan" data-key="${key}">
             <button type="button" class="item-main" onclick="editItem('${cat}', ${index})" title="Edytuj">
-                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${priceLine}</span>
+                <span class="item-label"><span class="item-text">${escapeHtml(item.name)}</span>${subLine}${priceLine}</span>
             </button>
             <div class="stepper" role="group" aria-label="Ilość">
                 <button type="button" class="step" ${q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeQty('${cat}', ${index}, -1)">${ICON_MINUS}</button>
@@ -3074,7 +3210,7 @@ function renderSummary() {
             <span class="trip-live"></span>
             <span class="trip-info"><b>Zakupy w toku</b><small>od ${fmtClock(trip.start)}</small></span>
             <button type="button" class="btn ${left.length ? '' : 'btn-accent'} trip-end" onclick="openTripSummary()">Zakończ</button>
-        </div>`;
+        </div>${left.length && !localStorage.getItem(SUB_HINT_KEY) ? '<p class="trip-hint">Czegoś nie ma? Przytrzymaj produkt, żeby go podmienić.</p>' : ''}`;
 }
 
 function startTrip() {
@@ -3095,9 +3231,219 @@ function toggleCart(cat, name) {
     render();
 }
 
+// ===== Podmiana produktu podczas zakupów (przytrzymanie) =====
+// Zamiennik na liście ma pole sub: { base: ile sztuk było na liście wcześniej (0 = nie było),
+//   of: [{ c: kategoria, n: nazwa, q: ilość }] — co zastępuje, t: początek zakupów }. Znika po zakupie lub zdjęciu z listy.
+// Oryginał ma pole alt: [{ c, n }] — ostatnio wybrane zamienniki (do podpowiedzi).
+const SUB_HINT_KEY = LSP + 'app_sub_hint_done';
+const ALT_MAX = 5;
+let subTarget = null, subQty = 1, subOptions = [];
+const sameItem = (o, cat, name) => o.c === cat && o.n.toLowerCase() === name.toLowerCase();
+const subNames = item => item.sub.of.map(o => o.n).join(', ');
+
+function openSubSheet(cat, name) {
+    const item = findItem(cat, name);
+    if (!trip || !item || item.completed || inCart(cat, item.name)) return false;
+    subTarget = { cat, name: item.name };
+    subQty = qtyOf(item);
+    document.getElementById('subSearch').value = '';
+    renderSubTop();
+    renderSubList();
+    document.getElementById('subBackdrop').classList.add('visible');
+    document.getElementById('subSheet').classList.add('visible');
+    document.documentElement.classList.add('sheet-open');
+    fitSubSheet();
+    return true;
+}
+
+function closeSubSheet() {
+    if (!subTarget) return;
+    subTarget = null;
+    document.getElementById('subSearch').blur();
+    document.getElementById('subBackdrop').classList.remove('visible');
+    document.getElementById('subSheet').classList.remove('visible');
+    document.documentElement.classList.remove('sheet-open');
+    fitSubSheet();
+}
+
+// Klawiatura telefonu nie może zasłaniać wyników: okienko staje nad nią
+function fitSubSheet() {
+    const el = document.getElementById('subSheet'), vv = window.visualViewport;
+    const kb = subTarget && vv && window.innerWidth < 760 ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop) : 0;
+    el.style.bottom = kb > 80 ? `${kb}px` : '';
+    el.style.maxHeight = kb > 80 ? `${vv.height * 0.96}px` : '';
+}
+if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, fitSubSheet));
+
+function renderSubTop() {
+    document.getElementById('subTop').innerHTML = `
+        <div class="item-form-head">Nie ma: ${escapeHtml(subTarget.name)}<span>Co bierzemy zamiast?</span></div>
+        <div class="stepper" role="group" aria-label="Ilość zamiennika">
+            <button type="button" class="step" ${subQty <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeSubQty(-1)">${ICON_MINUS}</button>
+            <span class="step-val ${subQty > 1 ? 'is-more' : ''}" aria-live="polite">${subQty}</span>
+            <button type="button" class="step" aria-label="Więcej" onclick="changeSubQty(1)">${ICON_PLUS}</button>
+        </div>`;
+}
+
+function changeSubQty(d) {
+    subQty = Math.max(1, Math.min(MAX_QTY, subQty + d));
+    renderSubTop();
+}
+
+function renderSubList() {
+    if (!subTarget) return;
+    const list = document.getElementById('subList');
+    const raw = document.getElementById('subSearch').value.trim();
+    const q = foldText(raw);
+    const others = allItems().filter(i => !sameItem({ c: i.cat, n: i.name }, subTarget.cat, subTarget.name));
+    const byBought = (a, b) => b.bought - a.bought || a.name.localeCompare(b.name, 'pl', { sensitivity: 'base' });
+    subOptions = [];
+    const row = i => {
+        const idx = subOptions.push(i) - 1;
+        return `<li><button type="button" class="sg" onclick="pickSub(${idx})">
+            <span class="sg-name">${q ? highlight(i.name, q) : escapeHtml(i.name)}</span>
+            ${i.completed ? '' : `<span class="sg-state">na liście${qtyLabel(i)}</span>`}
+            <span class="sg-cat" style="--c:${categoryColor(i.cat)}">${escapeHtml(shortCategory(i.cat))}</span>
+        </button></li>`;
+    };
+    const head = t => `<li class="sg-head">${t}</li>`;
+    if (q) {
+        const pre = i => i.folded.startsWith(q) ? 0 : 1;
+        const found = others.filter(i => i.folded.includes(q)).sort((a, b) => pre(a) - pre(b) || byBought(a, b)).slice(0, 12);
+        const known = allItems().some(i => i.folded === q);
+        list.innerHTML = found.map(row).join('') + (known ? '' : `
+            ${head(`Nowy produkt „${escapeHtml(raw)}”`)}
+            <li class="sub-new">
+                <select id="subNewCat" aria-label="Kategoria nowego produktu">${Object.keys(shoppingData).map(c => `<option value="${escapeHtml(c)}" ${c === subTarget.cat ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}</select>
+                <button type="button" class="btn btn-accent" onclick="pickNewSub()">Dodaj</button>
+            </li>`);
+    } else {
+        const target = findItem(subTarget.cat, subTarget.name);
+        const alts = ((target && target.alt) || []).map(o => others.find(i => sameItem(o, i.cat, i.name))).filter(Boolean);
+        const same = others.filter(i => i.cat === subTarget.cat && i.completed && !alts.includes(i)).sort(byBought).slice(0, 8);
+        list.innerHTML = (alts.length ? head('Ostatnio zamiast tego') + alts.map(row).join('') : '')
+            + (same.length ? head('Z tej samej kategorii') + same.map(row).join('') : '');
+    }
+    list.scrollTop = 0;
+}
+
+function pickSub(idx) {
+    const o = subOptions[idx];
+    if (o) substitute(o.cat, o.name);
+}
+function pickNewSub() {
+    const name = document.getElementById('subSearch').value.trim();
+    const cat = document.getElementById('subNewCat').value;
+    if (name && shoppingData[cat]) substitute(cat, name);
+}
+
+function substitute(cat, name) {
+    if (!subTarget) return;
+    const { cat: fromCat, name: fromName } = subTarget;
+    const q = subQty;
+    const from = findItem(fromCat, fromName);
+    closeSubSheet();
+    // W międzyczasie ktoś mógł wziąć ten produkt albo zakończyć zakupy na drugim telefonie
+    if (!trip || !from || from.completed || inCart(fromCat, fromName)) { showToast('Tego produktu nie ma już do kupienia'); return; }
+
+    let to = findItem(cat, name);
+    const before = { from: cloneDoc(from), to: to ? cloneDoc(to) : null, toInCart: !!to && inCart(cat, to.name) };
+    if (!to) { to = { name, completed: true }; normalizeItems(cat).push(to); }
+    const had = to.completed ? 0 : qtyOf(to);
+
+    // Podmiana zamiennika: nowy produkt przejmuje to, co zastępował poprzedni
+    const self = { c: fromCat, n: from.name, q: qtyOf(from) };
+    let of = !from.sub ? [self] : [...from.sub.of, ...(from.sub.base ? [{ ...self, q: from.sub.base }] : [])];
+    of = of.filter(o => !sameItem(o, cat, to.name)); // powrót do oryginału
+    const prev = !to.completed && to.sub;
+    const all = [...(prev ? prev.of : []), ...of];
+
+    from.alt = [{ c: cat, n: to.name }, ...(from.alt || []).filter(o => !sameItem(o, cat, to.name))].slice(0, ALT_MAX);
+    from.completed = true;
+    delete from.sub;
+    to.completed = false;
+    setQty(to, had + q);
+    if (all.length) to.sub = { base: prev ? prev.base : had, of: all, t: trip.start }; else delete to.sub;
+    // Zamiennik leży zwykle w innej alejce, więc czeka na odhaczenie
+    const key = itemKey(cat, to.name);
+    trip.cart = trip.cart.filter(k => k !== key);
+
+    const started = trip.start;
+    localStorage.setItem(SUB_HINT_KEY, '1');
+    saveToCloud();
+    render();
+    flashItem(cat, to.name);
+    showToast(`Podmieniono na: ${to.name}`, 'Cofnij', () => {
+        if (!trip || trip.start !== started) return;
+        const put = (c, n, old) => {
+            const arr = normalizeItems(c), i = arr.findIndex(x => x.name === n);
+            if (i === -1) { if (old) arr.push(old); } else if (old) arr[i] = old; else arr.splice(i, 1);
+        };
+        put(fromCat, before.from.name, before.from);
+        put(cat, to.name, before.to);
+        trip.cart = trip.cart.filter(k => k !== key);
+        if (before.toInCart) trip.cart.push(key);
+        saveToCloud();
+        render();
+    });
+}
+
+// Przerwane zakupy: lista wraca do stanu sprzed podmian
+function revertSubstitutions() {
+    listItems().filter(e => e.item.sub && e.item.sub.t === trip.start).forEach(({ item }) => {
+        const { base, of } = item.sub;
+        delete item.sub;
+        if (base) setQty(item, base); else item.completed = true;
+        of.forEach(o => {
+            const orig = findItem(o.c, o.n);
+            if (orig && orig.completed) { orig.completed = false; setQty(orig, o.q); }
+        });
+    });
+}
+
+// Przytrzymanie produktu ok. 0,5 s (na komputerze także prawy przycisk myszy)
+(function setupLongPress() {
+    const grid = document.getElementById('categoriesGrid');
+    let timer = null, x = 0, y = 0, down = false, swallow = false;
+    const rowOf = e => trip && e.target.closest ? e.target.closest('.item.in-trip') : null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    const open = row => {
+        stop();
+        if (subTarget) return;
+        const [cat, name] = row.dataset.key.split('\u241F');
+        if (!openSubSheet(cat, name)) return;
+        swallow = down; // puszczenie palca nie może wrzucić produktu do koszyka ani zamknąć okienka
+        if (navigator.vibrate) navigator.vibrate(15);
+    };
+    document.addEventListener('pointerdown', e => {
+        swallow = false;
+        stop();
+        down = true;
+        const row = e.isPrimary && e.button === 0 && grid.contains(e.target) ? rowOf(e) : null;
+        if (!row) return;
+        x = e.clientX; y = e.clientY;
+        timer = setTimeout(() => open(row), 500);
+    }, true);
+    document.addEventListener('pointermove', e => { if (timer && Math.hypot(e.clientX - x, e.clientY - y) > 10) stop(); }, true);
+    ['pointerup', 'pointercancel'].forEach(ev => document.addEventListener(ev, () => {
+        stop();
+        down = false;
+        if (swallow) setTimeout(() => { swallow = false; }, 400);
+    }, true));
+    window.addEventListener('scroll', stop, { passive: true });
+    document.addEventListener('click', e => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    grid.addEventListener('contextmenu', e => {
+        const row = rowOf(e);
+        if (!row) return;
+        e.preventDefault();
+        open(row);
+    });
+})();
+
 function cancelTrip() {
     if (!trip) return;
     if (!confirm('Przerwać zakupy bez zapisywania? Lista zostanie taka, jak przed zakupami.')) return;
+    revertSubstitutions();
     trip = null;
     closeTripSummary();
     saveToCloud();
@@ -3156,15 +3502,17 @@ function finishTrip() {
             n: cart.length,
             of: all.length,
             est: Math.round(cost * 100) / 100,
-            miss: miss.slice(0, 20).map(e => e.item.name)
+            miss: miss.slice(0, 20).map(e => e.item.name + (e.item.sub ? ` (zamiast: ${subNames(e.item)})` : ''))
         };
+        const subs = cart.filter(e => e.item.sub).map(e => ({ n: e.item.name, of: subNames(e.item) }));
+        if (subs.length) entry.subs = subs;
         if (paid) entry.paid = paid;
         if (plannedDishes.length) entry.dishes = plannedDishes.map(d => d.name);
         history.push(entry);
         if (history.length > HISTORY_MAX) history = history.slice(-HISTORY_MAX);
     }
     // Kupione schodzą z listy i liczą się do „Często kupowane”
-    cart.forEach(({ item }) => { item.completed = true; bumpBought(item, 1); });
+    cart.forEach(({ item }) => { item.completed = true; delete item.sub; bumpBought(item, 1); item.last = new Date().toISOString().slice(0, 10); });
     trip = null;
     // Dania, do których wszystko kupiono, znikają z paska
     plannedDishes = plannedDishes.filter(d => dishStatus(d.name).left > 0);
@@ -3202,6 +3550,7 @@ function openHistory() {
                 </div>
                 <div class="hr-meta">${h.n}/${h.of} kupione${h.min ? ` · ${fmtTime(h.min)}` : ''}${h.paid && h.est ? ` · szacunek ≈ ${fmtZl(h.est)}` : ''}</div>
                 ${h.dishes && h.dishes.length ? `<div class="hr-line">Dania: ${h.dishes.map(escapeHtml).join(', ')}</div>` : ''}
+                ${h.subs && h.subs.length ? `<div class="hr-line">Podmieniono: ${h.subs.map(x => `${escapeHtml(x.n)} zamiast: ${escapeHtml(x.of)}`).join('; ')}</div>` : ''}
                 ${h.miss && h.miss.length ? `<div class="hr-line hr-miss">Nie kupiono: ${h.miss.map(escapeHtml).join(', ')}</div>` : ''}
             </li>`).join('');
         body.innerHTML = `<div class="ts-head">Historia zakupów<span>ostatnie ${history.length} z maks. ${HISTORY_MAX}</span></div>
@@ -3395,7 +3744,7 @@ function renderRecipes() {
         sel.value = DEFAULT_RECIPE_CATEGORY;
     }
 
-    const names = sortRecipeNames(Object.keys(recipesData).filter(n => n !== STAPLES));
+    const names = sortRecipeNames(Object.keys(recipesData).filter(n => !isStaples(n)));
     const groups = [...RECIPE_CATEGORIES, RECIPE_OTHER].map(cat => ({ cat, names: names.filter(n => recipeCategoryOf(n) === cat) }));
     if (recipeFilter !== 'all' && !groups.some(g => g.cat === recipeFilter && g.names.length) && !RECIPE_CATEGORIES.includes(recipeFilter)) recipeFilter = 'all';
 
