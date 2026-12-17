@@ -416,7 +416,9 @@
         .hr-items[open] summary::after { transform: rotate(90deg); }
         .hr-cat { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
         .hr-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
-        .hr-item { display: flex; align-items: baseline; gap: 10px; padding: 5px 0 5px 15px; font-size: 0.92rem; }
+        .hr-item { display: flex; align-items: baseline; gap: 10px; width: 100%; min-height: 40px; padding: 8px 0 8px 15px; font-size: 0.92rem; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+        .hr-item:active { opacity: 0.6; }
+        .hr-hint { color: var(--faint); font-size: 0.78rem; }
         .hr-item span:first-child { flex: 1; min-width: 0; }
         .hr-item span:last-child { color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 
@@ -984,6 +986,10 @@
         #subSheet { display: flex; flex-direction: column; max-height: 88vh; max-height: 88dvh; }
         .sub-top { display: flex; align-items: center; gap: 10px; padding: 4px 6px 12px; }
         .sub-top .item-form-head { flex: 1; min-width: 0; }
+        .sub-top { flex-wrap: wrap; }
+        .sub-hist { display: flex; align-items: center; gap: 8px; width: 100%; }
+        .sub-hist .price-field { flex: 1; min-width: 0; }
+        .sub-hist .price-field .field { width: 100%; min-width: 0; }
         .sub-top .stepper { background: var(--surface-2); }
         .sub-search { flex-shrink: 0; margin: 0 6px; width: calc(100% - 12px); }
         .sub-list { list-style: none; margin: 8px 0 0; padding: 0; flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
@@ -3327,6 +3333,48 @@ function openSubSheet(cat, name) {
     return true;
 }
 
+// To samo okienko poprawia pozycję w historii: subTarget.hist = { d, i }
+let subPrice = '';
+function openHistSheet(d, i) {
+    if (histEdit || !loadHistEdit(d)) return false;
+    const x = histEdit.items[i];
+    histEdit = null;
+    if (!x) return false;
+    subTarget = { cat: x.c, name: x.n, hist: { d, i } };
+    subQty = x.q;
+    subPrice = x.p;
+    document.getElementById('subSearch').value = '';
+    renderSubTop();
+    renderSubList();
+    document.getElementById('subBackdrop').classList.add('visible');
+    document.getElementById('subSheet').classList.add('visible');
+    document.documentElement.classList.add('sheet-open');
+    fitSubSheet();
+    return true;
+}
+
+// to = { cat, name } przy podmianie, 'del' przy usuwaniu, brak = sama ilość i cena
+function saveHistSheet(to) {
+    const { cat, name, hist: { d, i } } = subTarget;
+    if (Number.isNaN(parsePrice(subPrice))) { showToast('Cena powinna być liczbą, np. 4,99'); return; }
+    if (to === 'del' && !confirm(`Usunąć „${name}” z tych zakupów?`)) return;
+    if (histEdit) return;
+    const x = loadHistEdit(d) && histEdit.items[i];
+    if (!x || !sameItem(x, cat, name)) { // w międzyczasie zmienione na innym telefonie
+        histEdit = null;
+        closeSubSheet();
+        showToast('Te zakupy zmieniły się w międzyczasie. Spróbuj jeszcze raz.');
+        return;
+    }
+    x.q = subQty;
+    x.p = subPrice.trim();
+    if (to === 'del') histEdit.items.splice(i, 1);
+    else if (to) swapHeProduct(i, to.cat, to.name);
+    closeSubSheet();
+    saveHistEdit(true);
+    showToast(to === 'del' ? `Usunięto: ${name}` : to ? `✓ ${name} → ${to.name}` : `✓ Poprawiono: ${name}`);
+}
+
 function closeSubSheet() {
     if (!subTarget) return;
     subTarget = null;
@@ -3347,13 +3395,19 @@ function fitSubSheet() {
 if (window.visualViewport) ['resize', 'scroll'].forEach(ev => window.visualViewport.addEventListener(ev, fitSubSheet));
 
 function renderSubTop() {
+    const hist = !!subTarget.hist;
     document.getElementById('subTop').innerHTML = `
-        <div class="item-form-head">Nie ma: ${escapeHtml(subTarget.name)}<span>Co bierzemy zamiast?</span></div>
-        <div class="stepper" role="group" aria-label="Ilość zamiennika">
+        <div class="item-form-head">${hist ? '' : 'Nie ma: '}${escapeHtml(subTarget.name)}<span>${hist ? 'Popraw albo wybierz właściwy produkt' : 'Co bierzemy zamiast?'}</span></div>
+        <div class="stepper" role="group" aria-label="${hist ? 'Ilość' : 'Ilość zamiennika'}">
             <button type="button" class="step" ${subQty <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeSubQty(-1)">${ICON_MINUS}</button>
             <span class="step-val ${subQty > 1 ? 'is-more' : ''}" aria-live="polite">${subQty}</span>
             <button type="button" class="step" aria-label="Więcej" onclick="changeSubQty(1)">${ICON_PLUS}</button>
-        </div>`;
+        </div>${hist ? `
+        <div class="sub-hist">
+            <span class="price-field"><input type="text" class="field" inputmode="decimal" aria-label="Cena za sztukę" placeholder="cena/szt." autocomplete="off" value="${escapeHtml(subPrice)}" oninput="subPrice = this.value"><span>zł</span></span>
+            <button type="button" class="btn btn-accent" onclick="saveHistSheet()">Zapisz</button>
+            <button type="button" class="btn btn-ghost danger-link" onclick="saveHistSheet('del')">Usuń</button>
+        </div>` : ''}`;
 }
 
 function changeSubQty(d) {
@@ -3391,7 +3445,7 @@ function renderSubList() {
     } else {
         const target = findItem(subTarget.cat, subTarget.name);
         const alts = ((target && target.alt) || []).map(o => others.find(i => sameItem(o, i.cat, i.name))).filter(Boolean);
-        const same = others.filter(i => i.cat === subTarget.cat && i.completed && !alts.includes(i)).sort(byBought).slice(0, 8);
+        const same = others.filter(i => i.cat === subTarget.cat && (i.completed || subTarget.hist) && !alts.includes(i)).sort(byBought).slice(0, 8);
         list.innerHTML = (alts.length ? head('Ostatnio zamiast tego') + alts.map(row).join('') : '')
             + (same.length ? head('Z tej samej kategorii') + same.map(row).join('') : '');
     }
@@ -3409,6 +3463,7 @@ function pickNewSub() {
 }
 
 function substitute(cat, name) {
+    if (subTarget && subTarget.hist) { saveHistSheet({ cat, name }); return; }
     if (!subTarget) return;
     const { cat: fromCat, name: fromName } = subTarget;
     const q = subQty;
@@ -3474,15 +3529,15 @@ function revertSubstitutions() {
 
 // Przytrzymanie produktu ok. 0,5 s (na komputerze także prawy przycisk myszy)
 (function setupLongPress() {
-    const grid = document.getElementById('categoriesGrid');
+    const grid = document.getElementById('categoriesGrid'), hist = document.getElementById('historyBody');
     let timer = null, x = 0, y = 0, down = false, swallow = false;
-    const rowOf = e => trip && e.target.closest ? e.target.closest('.item.in-trip') : null;
+    const rowOf = e => !e.target.closest ? null : hist.contains(e.target) ? e.target.closest('.hr-item') : trip && grid.contains(e.target) ? e.target.closest('.item.in-trip') : null;
     const stop = () => { clearTimeout(timer); timer = null; };
     const open = row => {
         stop();
         if (subTarget) return;
-        const [cat, name] = row.dataset.key.split('\u241F');
-        if (!openSubSheet(cat, name)) return;
+        if (row.dataset.i) { if (!openHistSheet(row.dataset.d, Number(row.dataset.i))) return; }
+        else if (!openSubSheet(...row.dataset.key.split('\u241F'))) return;
         swallow = down; // puszczenie palca nie może wrzucić produktu do koszyka ani zamknąć okienka
         if (navigator.vibrate) navigator.vibrate(15);
     };
@@ -3490,7 +3545,7 @@ function revertSubstitutions() {
         swallow = false;
         stop();
         down = true;
-        const row = e.isPrimary && e.button === 0 && grid.contains(e.target) ? rowOf(e) : null;
+        const row = e.isPrimary && e.button === 0 ? rowOf(e) : null;
         if (!row) return;
         x = e.clientX; y = e.clientY;
         timer = setTimeout(() => open(row), 500);
@@ -3503,12 +3558,12 @@ function revertSubstitutions() {
     }, true));
     window.addEventListener('scroll', stop, { passive: true });
     document.addEventListener('click', e => { if (swallow) { swallow = false; e.preventDefault(); e.stopPropagation(); } }, true);
-    grid.addEventListener('contextmenu', e => {
+    [grid, hist].forEach(el => el.addEventListener('contextmenu', e => {
         const row = rowOf(e);
         if (!row) return;
         e.preventDefault();
         open(row);
-    });
+    }));
 })();
 
 function cancelTrip() {
@@ -3606,7 +3661,8 @@ function renderHistory() {
     if (currentView() !== 'history' || histEdit) return; // otwartej edycji nie nadpisujemy
     document.getElementById('historyTitle').textContent = 'Historia zakupów';
     if (histTab === 'prices') { renderPrices(); return; }
-    const open = new Set([...document.querySelectorAll('#historyBody .hr-items[open]')].map(el => el.dataset.d));
+    document.querySelectorAll('#historyBody .hr-items').forEach(el => histOpen[el.open ? 'add' : 'delete'](el.dataset.d));
+    const open = histOpen;
     const addBtn = `${scanButtonsHtml()}<button type="button" class="btn btn-soft" onclick="editHistory(null)">+ Dodaj zakupy ręcznie</button>`;
     const body = document.getElementById('historyBody');
     const amount = h => h.paid || h.est || 0;
@@ -3642,31 +3698,39 @@ function renderHistory() {
 }
 
 // Rozwijana lista kupionych produktów (starsze wpisy jej nie mają)
+// Dotknięcie produktu otwiera historię ceny, przytrzymanie okienko poprawki
+const histOpen = new Set(); // rozwinięte zakupy
 function historyItemsHtml(h, open) {
     if (!h.items || !Object.keys(h.items).length) return '';
-    return `<details class="hr-items" data-d="${escapeHtml(h.d)}" ${open ? 'open' : ''}><summary>Kupione produkty</summary>${Object.entries(h.items).map(([cat, list]) => `
+    let i = 0; // kolejność jak w histEdit.items
+    return `<details class="hr-items" data-d="${escapeHtml(h.d)}" ${open ? 'open' : ''}><summary>Kupione produkty</summary><div class="hr-hint">Dotknij: historia ceny. Przytrzymaj: zmień produkt.</div>${Object.entries(h.items).map(([cat, list]) => `
         <div class="hr-cat" style="--c:${categoryColor(cat)}">${escapeHtml(cat)}</div>
-        ${list.map(([name, q, price, real, kg]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}${kg ? ` <small class="hr-kg">${fmtKg(kg)}</small>` : ''}</span><span>${price ? (real ? '' : '≈ ') + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
+        ${list.map(([name, q, price, real, kg]) => `<button type="button" class="hr-item" data-d="${escapeHtml(h.d)}" data-i="${i++}" onclick="priceFromHistory('${jsArg(name)}')"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}${kg ? ` <small class="hr-kg">${fmtKg(kg)}</small>` : ''}</span><span>${price ? (real ? '' : '≈ ') + fmtPLN(q * price) : '—'}</span></button>`).join('')}`).join('')}</details>`;
 }
 
 // ===== Edycja koszyka w historii =====
-// Wiersz w entry.items: [nazwa, ilość, cena za sztukę, 1 gdy cena jest prawdziwa (nie szacunek), waga w kg albo 0, zwykła cena za sztukę, gdy była promocja]
+// Wiersz w entry.items: [nazwa, ilość, cena za sztukę, 1 gdy cena jest prawdziwa (nie szacunek), waga w kg albo 0, zwykła cena za sztukę, gdy była promocja, albo 0, nazwa z paragonu]
 let histEdit = null; // { d: data wpisu albo null (nowy), items: [{ c, n, q, p: tekst ceny, p0: tekst początkowy, real }], paid, upd }
 const fmtKg = kg => `${String(kg).replace('.', ',')} kg`;
 const priceText = p => p ? String(p).replace('.', ',') : '';
 
-function editHistory(d) {
+function loadHistEdit(d) {
     const h = d ? history.find(x => x.d === d) : null;
-    if (d && !h) return;
+    if (d && !h) return false;
     histEdit = {
         d, date: new Date().toLocaleDateString('sv-SE'), paid: priceText(h && h.paid), shop: h ? h.shop || '' : lastShop(),
-        items: h && h.items ? Object.entries(h.items).flatMap(([c, list]) => list.map(([n, q, p, real, kg, reg]) => {
+        items: h && h.items ? Object.entries(h.items).flatMap(([c, list]) => list.map(([n, q, p, real, kg, reg, src]) => {
             const t = priceText(p && Math.round(p * 100) / 100);
-            return { c, n, q, p: t, p0: t, p1: t, unit: p || 0, real: !!real, kg: kg || 0, reg: reg || 0 };
+            return { c, n, q, p: t, p0: t, p1: t, unit: p || 0, real: !!real, kg: kg || 0, reg: reg || 0, src: src || '' };
         })) : [],
         // Ceny ze starych zakupów nie powinny domyślnie zastępować nowszych
         upd: !d || d === history[history.length - 1].d
     };
+    return true;
+}
+
+function editHistory(d) {
+    if (!loadHistEdit(d)) return;
     renderHistEdit();
     window.scrollTo(0, 0);
 }
@@ -3708,7 +3772,7 @@ function renderHeRows() {
     document.getElementById('heRows').innerHTML = histEdit.items.map((x, i) => `
         <li class="he-row">
             <div class="he-name" style="--c:${categoryColor(x.c)}"><span>${escapeHtml(x.n)}</span><button type="button" class="tool del" aria-label="Usuń ${escapeHtml(x.n)}" onclick="histEdit.items.splice(${i}, 1); histEdit.pick = null; renderHeRows()">${ICON_X}</button></div>
-            ${!x.src && x.kg ? `<div class="he-src"><span>${fmtKg(x.kg)}</span></div>` : ''}${x.src ? `<div class="he-src"><span>${escapeHtml(x.src)}${x.kg ? ` · ${fmtKg(x.kg)}` : ''}${x.warn ? ' · <span class="he-warn">sprawdź cenę</span>' : findItem(x.c, x.n) ? '' : ' · spoza bazy'}</span><button type="button" onclick="pickHeProduct(${i})">${histEdit.pick === i ? 'Anuluj' : 'Zmień'}</button></div>` : ''}
+            <div class="he-src"><span>${[x.src && escapeHtml(x.src), x.kg && fmtKg(x.kg), x.warn ? '<span class="he-warn">sprawdź cenę</span>' : x.src && !findItem(x.c, x.n) && 'spoza bazy'].filter(Boolean).join(' · ')}</span><button type="button" aria-label="Zmień produkt: ${escapeHtml(x.n)}" onclick="pickHeProduct(${i})">${histEdit.pick === i ? 'Anuluj' : 'Zmień'}</button></div>
             ${histEdit.pick === i ? `<div class="he-add"><input type="search" id="hePick" class="field" style="width:100%" placeholder="Co to za produkt?" aria-label="Wybierz produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest('hePick')"><ul class="suggest" id="hePickSuggest"></ul></div>` : ''}
             <div class="he-nums">
                 <div class="stepper" role="group" aria-label="Ilość">
@@ -3765,9 +3829,7 @@ function renderHeSuggest(inputId = 'heSearch') {
 function addHeItem(c, n) {
     if (!c || !n) return;
     if (document.getElementById('hePickSuggest')?.classList.contains('visible')) {
-        // Ta sama nazwa z paragonu może wystąpić kilka razy
-        const { src } = histEdit.items[histEdit.pick];
-        histEdit.items.forEach(x => { if (x.src === src) Object.assign(x, { c, n }); });
+        swapHeProduct(histEdit.pick, c, n);
         histEdit.pick = null;
         renderHeRows();
         return;
@@ -3781,7 +3843,36 @@ function addHeItem(c, n) {
     renderHeRows();
 }
 
-function saveHistEdit() {
+// Podmiana produktu w koszyku; ta sama nazwa z paragonu może wystąpić kilka razy
+function swapHeProduct(i, c, n) {
+    const old = histEdit.items[i];
+    histEdit.items.forEach(x => {
+        if (x !== old && !(old.src && x.src === old.src)) return;
+        // Świeżo zeskanowana pozycja (p0 puste) nic jeszcze w bazie nie zmieniła
+        if (x.p0 !== '') (histEdit.swaps = histEdit.swaps || []).push({ c: x.c, n: x.n, x, base: receiptBasePrice(x) });
+        Object.assign(x, { c, n });
+        if (!x.real && x.p === x.p0) { const item = findItem(c, n); x.p = x.p0 = x.p1 = priceText(priceOf(item)); x.unit = priceOf(item) || 0; } // szacunek nowego produktu
+        if (x.real) x.p0 = ''; // cena należy teraz do innego produktu, więc zapisze się przy nim w bazie
+    });
+}
+
+// Po podmianie sprzątamy po pomyłce: nazwa z paragonu i cena nie należą do poprzedniego produktu
+function undoWrongMatches(swaps) {
+    swaps.forEach(({ c, n, x, base }) => {
+        const item = findItem(c, n), now = findItem(x.c, x.n);
+        if (!item || item === now) return;
+        const prev = priceSeries().get(n.toLowerCase());
+        // Starsze wpisy nie mają nazwy z paragonu: przenosimy ją, gdy nie ma wątpliwości
+        if (!x.src && now && !prev && item.rc && item.rc.length === 1) {
+            now.rc = [...new Set([...(now.rc || []), item.rc[0]])].slice(-6);
+            delete item.rc;
+        }
+        const last = prev && !prev.kg && prev.pts[prev.pts.length - 1];
+        if (last && base && item.price === base) item.price = last.reg;
+    });
+}
+
+function saveHistEdit(stay) {
     const e = histEdit, old = e.d ? history.find(h => h.d === e.d) : null;
     // Przy kilku sztukach z promocją cena za sztukę bywa ułamkiem grosza, więc nietknięta cena z paragonu zostaje dokładna
     const prices = e.items.map(x => x.unit && x.p === x.p1 ? x.unit : parsePrice(x.p)), bad = prices.findIndex(Number.isNaN), paid = parsePrice(e.paid);
@@ -3809,8 +3900,9 @@ function saveHistEdit() {
             const price = prices[i] || 0, real = price && (x.real || x.p !== x.p0);
             est += price * x.q;
             const row = real ? [x.n, x.q, price, 1] : [x.n, x.q, price], reg = real && x.reg > price + 0.004 ? x.reg : 0;
-            if (real && (x.kg || reg)) row.push(x.kg || 0);
-            if (reg) row.push(reg);
+            if (real && (x.kg || reg || x.src)) row.push(x.kg || 0);
+            if (real && (reg || x.src)) row.push(reg);
+            if (real && x.src) row.push(x.src);
             (items[x.c] = items[x.c] || []).push(row);
         });
         // Dopisany produkt przestaje być „niekupiony”
@@ -3825,7 +3917,7 @@ function saveHistEdit() {
 
     if (e.upd) e.items.forEach((x, i) => {
         const item = x.p !== x.p0 && prices[i] ? findItem(x.c, x.n) : null;
-        const price = x.src && x.p === x.p1 ? receiptBasePrice(x) : prices[i];
+        const price = x.real && x.p === x.p1 ? receiptBasePrice(x) : prices[i];
         if (item && price) item.price = price;
     });
     e.items.forEach(x => { if (x.src) learnReceiptName(x); });
@@ -3838,9 +3930,11 @@ function saveHistEdit() {
         if (!item.last || item.last < day) item.last = day;
     });
     history = [...history.filter(h => h.d !== d), entry].sort((a, b) => a.d.localeCompare(b.d)).slice(-HISTORY_MAX);
+    if (e.swaps) undoWrongMatches(e.swaps);
     histEdit = null;
     saveToCloud();
     render();
+    if (stay) return;
     window.scrollTo(0, 0);
     showToast('✓ Zapisano zakupy');
 }
@@ -3884,7 +3978,7 @@ const histTabsHtml = () => `<div class="seg" role="group" aria-label="Widok hist
 
 function setHistTab(k) {
     histTab = k;
-    priceName = null;
+    priceName = priceBack = null;
     renderHistory();
     window.scrollTo(0, 0);
 }
@@ -3952,10 +4046,23 @@ function openPrice(key) {
     window.scrollTo(0, 0);
 }
 
+// Wejście z listy kupionych produktów: powrót prowadzi w to samo miejsce
+let priceBack = null; // pozycja przewinięcia w „Zakupy” albo null
+function priceFromHistory(name) {
+    const key = name.toLowerCase();
+    if (!priceSeries().has(key)) { showToast('Ten produkt nie ma jeszcze ceny z paragonu'); return; }
+    renderHistory(); // zapamiętuje rozwinięte zakupy
+    priceBack = window.scrollY;
+    histTab = 'prices';
+    openPrice(key);
+}
+
 function closePrice() {
-    priceName = null;
-    renderPrices();
-    window.scrollTo(0, 0);
+    const back = priceBack;
+    priceName = priceBack = null;
+    if (back !== null) histTab = 'trips';
+    renderHistory();
+    window.scrollTo(0, back || 0);
 }
 
 function setPriceShop(shop) {
@@ -4018,7 +4125,7 @@ function renderPriceChart(s) {
     const active = document.activeElement && document.activeElement.id; // nie zabieramy fokusu z dat i wykresu
     document.getElementById('historyTitle').textContent = s.name;
     body.innerHTML = `
-        <button type="button" class="ph-back" onclick="closePrice()">‹ Wszystkie ceny</button>
+        <button type="button" class="ph-back" onclick="closePrice()">${priceBack === null ? '‹ Wszystkie ceny' : '‹ Wróć do zakupów'}</button>
         <div class="ph-periods" role="group" aria-label="Okres">${PRICE_PERIODS.map(([k, t]) => `<button type="button" class="${pricePeriod.k === k ? 'on' : ''}" aria-pressed="${pricePeriod.k === k}" onclick="setPricePeriod('${k}')">${t}</button>`).join('')}</div>
         ${pricePeriod.k === 'own' ? `<div class="ph-dates"><label class="form-label">Od<input type="date" id="phFrom" class="field" value="${pricePeriod.from}" onchange="setPriceDate('from', this.value)"></label><label class="form-label">Do<input type="date" id="phTo" class="field" value="${pricePeriod.to}" onchange="setPriceDate('to', this.value)"></label></div>` : ''}
         ${!pts.length ? '<p class="muted-note">W tym okresie nie ma zakupów z ceną.</p>' : `
@@ -4150,10 +4257,10 @@ function learnReceiptName(x) {
 // Cena do bazy: zwykła, bez promocji. Towar na wagę liczymy tylko dla mięsa i ryb (cena opakowania);
 // przy warzywach i owocach baza ma cenę za sztukę, a paragon za całą torebkę.
 function receiptBasePrice(x) {
-    if (!x.kg) return x.reg;
+    if (!x.kg) return x.reg || x.unit;
     if (!/mięso|ryb/i.test(x.c)) return null;
-    const same = histEdit.items.filter(y => y.kg && y.reg && sameItem(y, x.c, x.n));
-    return Math.round(same.reduce((a, y) => a + y.reg, 0) / same.length * 100) / 100;
+    const same = histEdit.items.filter(y => y.kg && sameItem(y, x.c, x.n));
+    return Math.round(same.reduce((a, y) => a + (y.reg || y.unit), 0) / same.length * 100) / 100;
 }
 
 function loadPhoto(file) {
