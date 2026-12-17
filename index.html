@@ -97,7 +97,6 @@
         .status-text { display: none; overflow: hidden; text-overflow: ellipsis; }
         .status-error { background: var(--surface); }
         .status-error .status-text { display: block; }
-        .sheet-status .status { background: none; }
         .status-sync .status-dot { background: var(--ok); box-shadow: 0 0 8px rgba(74, 222, 128, 0.6); }
         .status-local .status-dot { background: var(--warn); }
         .status-error .status-dot { background: var(--danger); }
@@ -411,6 +410,15 @@
         .hr-meta { font-size: 0.8rem; color: var(--muted); }
         .hr-line { font-size: 0.82rem; color: var(--faint); line-height: 1.4; }
         .hr-miss { color: #b98a7a; }
+        .hr-items summary { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; cursor: pointer; list-style: none; color: var(--accent); font-size: 0.85rem; font-weight: 700; }
+        .hr-items summary::-webkit-details-marker { display: none; }
+        .hr-items summary::after { content: '›'; transition: transform 0.18s; }
+        .hr-items[open] summary::after { transform: rotate(90deg); }
+        .hr-cat { display: flex; align-items: center; gap: 8px; margin: 8px 0 2px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.09em; text-transform: uppercase; color: var(--muted); }
+        .hr-cat::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--c); }
+        .hr-item { display: flex; align-items: baseline; gap: 10px; padding: 5px 0 5px 15px; font-size: 0.92rem; }
+        .hr-item span:first-child { flex: 1; min-width: 0; }
+        .hr-item span:last-child { color: var(--muted); font-size: 0.84rem; font-variant-numeric: tabular-nums; }
 
         /* ===== Lista kategorii ===== */
         .list { margin-top: 22px; }
@@ -595,6 +603,9 @@
             font-weight: 600;
         }
         @media (hover: hover) { .link-btn:hover { color: var(--accent); } }
+        .clear-list { display: flex; align-items: center; gap: 8px; margin-top: 10px; padding: 12px 2px; color: var(--danger); font-size: 0.95rem; font-weight: 700; }
+        .clear-list svg { width: 18px; height: 18px; }
+        .sync-line { padding: 8px 2px 0; color: var(--faint); font-size: 0.78rem; }
         .add-cat-form { display: none; gap: 8px; flex-wrap: wrap; margin-top: 4px; }
         .add-cat-form.visible { display: flex; }
         .add-cat-form .field { flex: 1 1 220px; }
@@ -923,7 +934,7 @@
         .form-hint-inline { font-weight: 500; color: var(--faint); }
         textarea.field { padding: 12px; line-height: 1.45; resize: vertical; font: inherit; color: inherit; }
 
-        /* ===== Menu "Więcej" ===== */
+        /* ===== Okienka od dołu ===== */
         .sheet-backdrop {
             position: fixed;
             inset: 0;
@@ -949,23 +960,6 @@
         }
         .sheet.visible { transform: translate(-50%, 0); }
         .sheet-grip { width: 38px; height: 4px; border-radius: 4px; background: #333339; margin: 2px auto 10px; }
-        .sheet-item {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            width: 100%;
-            min-height: 56px;
-            padding: 10px 12px;
-            border-radius: 12px;
-            font-size: 1rem;
-            font-weight: 600;
-        }
-        .sheet-item svg { width: 20px; height: 20px; color: var(--muted); flex-shrink: 0; }
-        .sheet-item small { display: block; font-weight: 500; font-size: 0.8rem; color: var(--faint); }
-        .sheet-item:active { background: var(--surface-2); }
-        @media (hover: hover) { .sheet-item:hover { background: var(--surface-2); } }
-        .sheet-item.danger, .sheet-item.danger svg { color: var(--danger); }
-        .sheet-status { display: flex; align-items: center; gap: 10px; padding: 10px 12px 12px; color: var(--muted); font-size: 0.85rem; border-bottom: 1px solid var(--line); margin-bottom: 6px; }
         .sheet-cancel { width: 100%; margin-top: 6px; }
         @media (min-width: 760px) {
             .sheet { bottom: auto; top: 50%; border-radius: 22px; transform: translate(-50%, -40%); opacity: 0; pointer-events: none; transition: transform 0.2s, opacity 0.2s; border: 1px solid var(--line); }
@@ -1048,13 +1042,13 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></svg>
                 <span>Przepisy</span>
             </button>
+            <button type="button" class="nav-btn" onclick="openHistory()">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/></svg>
+                <span>Historia</span>
+            </button>
             <button type="button" class="nav-btn" onclick="syncWithCloud(true)">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36L21 8"/><path d="M21 3v5h-5"/></svg>
                 <span>Odśwież</span>
-            </button>
-            <button type="button" class="nav-btn" onclick="openMenu()">
-                <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
-                <span>Więcej</span>
             </button>
         </nav>
     </header>
@@ -1178,27 +1172,12 @@
             <button type="button" onclick="addNewCategory()" class="btn btn-accent">Dodaj</button>
             <button type="button" onclick="closeAddCategory()" class="btn btn-ghost">Anuluj</button>
         </div>
+        <button type="button" class="clear-list" onclick="startNewShopping()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
+            Wyczyść listę
+        </button>
+        <div class="sync-line" id="syncLine"></div>
     </div>
-</div>
-
-<!-- Menu "Więcej" -->
-<div class="sheet-backdrop" id="menuBackdrop" onclick="closeMenu()"></div>
-<div class="sheet" id="menuSheet" role="dialog" aria-label="Więcej opcji">
-    <div class="sheet-grip"></div>
-    <div class="sheet-status" id="menuStatus"></div>
-    <button type="button" class="sheet-item" onclick="closeMenu(); openAddCategory();">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M12 10.5v6M9 13.5h6"/></svg>
-        <span>Nowa kategoria</span>
-    </button>
-    <button type="button" class="sheet-item" onclick="closeMenu(); openHistory();">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>
-        <span>Historia zakupów<small>Wydatki i to, czego nie kupiono</small></span>
-    </button>
-    <button type="button" class="sheet-item danger" onclick="closeMenu(); startNewShopping();">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14"/></svg>
-        <span>Wyczyść listę<small>Zdejmuje wszystko z listy i czyści listę dań</small></span>
-    </button>
-    <button type="button" class="btn btn-ghost sheet-cancel" onclick="closeMenu()">Zamknij</button>
 </div>
 
 <!-- Edycja artykułu: nazwa i cena -->
@@ -1612,9 +1591,8 @@ function updateStatus(text, type) {
     const el = document.getElementById('syncStatus');
     el.querySelector('.status-text').textContent = text;
     el.title = text;
-    el.className = `status status-${type}`; // tekst widać tylko przy błędzie; pełny stan jest w menu „Więcej”
-    const menuStatus = document.getElementById('menuStatus');
-    if (menuStatus) menuStatus.innerHTML = `<span class="status status-${type}"><span class="status-dot"></span></span>${escapeHtml(text)}`;
+    el.className = `status status-${type}`; // tekst widać tylko przy błędzie; pełny stan jest na dole listy
+    document.getElementById('syncLine').textContent = text;
 }
 
 // ===== Nawigacja =====
@@ -1653,18 +1631,8 @@ function showList() {
     else setView('list');
 }
 
-function openMenu() {
-    document.getElementById('menuBackdrop').classList.add('visible');
-    document.getElementById('menuSheet').classList.add('visible');
-}
-
-function closeMenu() {
-    document.getElementById('menuBackdrop').classList.remove('visible');
-    document.getElementById('menuSheet').classList.remove('visible');
-}
-
 document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') { if (subTarget) { closeSubSheet(); return; } if (addSheetRecipe) { closeAddSheet(); return; } closeMenu(); closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
+    if (e.key === 'Escape') { if (subTarget) { closeSubSheet(); return; } if (addSheetRecipe) { closeAddSheet(); return; } closeItemSheet(); closeRecipe(); closeTripSummary(); closeHistory(); }
 });
 
 function openAddCategory() {
@@ -3504,6 +3472,9 @@ function finishTrip() {
             est: Math.round(cost * 100) / 100,
             miss: miss.slice(0, 20).map(e => e.item.name + (e.item.sub ? ` (zamiast: ${subNames(e.item)})` : ''))
         };
+        // Kupione produkty: { kategoria: [[nazwa, ilość, cena za sztukę lub 0], …] } — zwarty zapis, bo historia jest w każdym pobraniu
+        entry.items = {};
+        cart.forEach(({ cat, item }) => (entry.items[cat] = entry.items[cat] || []).push([item.name, qtyOf(item), priceOf(item) || 0]));
         const subs = cart.filter(e => e.item.sub).map(e => ({ n: e.item.name, of: subNames(e.item) }));
         if (subs.length) entry.subs = subs;
         if (paid) entry.paid = paid;
@@ -3552,6 +3523,7 @@ function openHistory() {
                 ${h.dishes && h.dishes.length ? `<div class="hr-line">Dania: ${h.dishes.map(escapeHtml).join(', ')}</div>` : ''}
                 ${h.subs && h.subs.length ? `<div class="hr-line">Podmieniono: ${h.subs.map(x => `${escapeHtml(x.n)} zamiast: ${escapeHtml(x.of)}`).join('; ')}</div>` : ''}
                 ${h.miss && h.miss.length ? `<div class="hr-line hr-miss">Nie kupiono: ${h.miss.map(escapeHtml).join(', ')}</div>` : ''}
+                ${historyItemsHtml(h)}
             </li>`).join('');
         body.innerHTML = `<div class="ts-head">Historia zakupów<span>ostatnie ${history.length} z maks. ${HISTORY_MAX}</span></div>
             <div class="hms">${monthsHtml}</div>
@@ -3560,6 +3532,14 @@ function openHistory() {
     document.getElementById('historyBackdrop').classList.add('visible');
     document.getElementById('historySheet').classList.add('visible');
     document.documentElement.classList.add('sheet-open');
+}
+
+// Rozwijana lista kupionych produktów (starsze wpisy jej nie mają)
+function historyItemsHtml(h) {
+    if (!h.items) return '';
+    return `<details class="hr-items"><summary>Kupione produkty</summary>${Object.entries(h.items).map(([cat, list]) => `
+        <div class="hr-cat" style="--c:${categoryColor(cat)}">${escapeHtml(cat)}</div>
+        ${list.map(([name, q, price]) => `<div class="hr-item"><span>${escapeHtml(name)}${q > 1 ? ` <b class="chip-qty">×${q}</b>` : ''}</span><span>${price ? '≈ ' + fmtPLN(q * price) : '—'}</span></div>`).join('')}`).join('')}</details>`;
 }
 
 function closeHistory() {
