@@ -7,10 +7,13 @@
 //   GET  /backups        → lista dat kopii
 //   GET  /backups/DATA   → { doc } z danego dnia
 //   POST /backups        → kopia teraz
+//   POST /receipt        → body: zdjęcie paragonu jako data:image/jpeg;base64,… → strumień SSE z odpowiedzią modelu
+//   POST /receipt/names  → body { names, products, categories } → { text } (dopasowanie nazw z paragonu do produktów)
 // Parametr ?doc=test wybiera osobny dokument testowy.
 
 import { DurableObject } from 'cloudflare:workers';
 import { applyChanges, emptyDoc } from './changes.js';
+import { readReceipt, matchNames } from './receipt.js';
 
 const DOCS = ['main', 'test'];
 const BACKUPS_KEEP = 30;
@@ -68,6 +71,16 @@ export default {
                 if (!body.doc || typeof body.doc !== 'object' || !body.doc.shopping) return json({ error: 'doc.shopping required' }, 400);
                 return json(await store.replace(body.doc));
             }
+            if (path === '/receipt' && request.method === 'POST') {
+                const stream = await readReceipt(env.AI, await request.text());
+                return stream
+                    ? new Response(stream, { headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-store', ...CORS } })
+                    : json({ error: 'photo required' }, 400);
+            }
+            if (path === '/receipt/names' && request.method === 'POST') {
+                const text = await matchNames(env.AI, await request.json());
+                return text === null ? json({ error: 'bad request' }, 400) : json({ text });
+            }
             if (path === '/backups' && request.method === 'GET') return json(await store.listBackups());
             if (path === '/backups' && request.method === 'POST') return json(await store.backup());
             const m = path.match(/^\/backups\/(\d{4}-\d{2}-\d{2}(?:-[a-z-]+)?)$/);
@@ -77,7 +90,9 @@ export default {
             }
             return json({ error: 'not found' }, 404);
         } catch (e) {
-            return json({ error: String(e && e.message || e) }, 500);
+            const error = String(e && e.message || e);
+            // Wyczerpany darmowy dzienny limit Workers AI (odnawia się o północy UTC)
+            return json({ error }, /neurons|daily free|\b(3036|4006)\b/i.test(error) ? 429 : 500);
         }
     },
 

@@ -658,6 +658,19 @@
         .he-sum { margin-left: auto; color: var(--muted); font-weight: 700; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
         .he-add .suggest { position: static; box-shadow: none; }
         .he-add .sg { width: 100%; text-align: left; }
+        .he-scan { display: grid; gap: 4px; }
+        .he-scan .btn { width: 100%; }
+        .he-scan .link-btn { margin: 0 auto; }
+        .he-src { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 0 16px; font-size: 0.8rem; color: var(--muted); }
+        .he-src span { min-width: 0; overflow-wrap: anywhere; }
+        .he-src button { margin-left: auto; flex-shrink: 0; border: 0; background: none; color: var(--accent); font: inherit; font-weight: 700; padding: 6px 0; cursor: pointer; }
+        .he-src .he-warn { color: var(--danger); font-weight: 700; }
+        .he-row .he-add { margin-top: 8px; }
+        .scan-wait { display: grid; justify-items: center; gap: 10px; padding: 28px 16px; text-align: center; background: var(--surface); border-radius: 18px; }
+        .scan-wait b { font-size: 1.05rem; }
+        .scan-wait span { color: var(--muted); font-size: 0.88rem; }
+        .scan-spin { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent); animation: scanSpin 0.9s linear infinite; }
+        @keyframes scanSpin { to { transform: rotate(360deg); } }
         .he-total { display: flex; justify-content: space-between; gap: 12px; font-weight: 800; }
         .he-total b { color: var(--accent); }
         .he-diff { color: var(--muted); font-size: 0.85rem; }
@@ -1201,6 +1214,8 @@
     <section class="history" id="historySection">
         <div class="section-head"><h2 id="historyTitle">Historia zakupów</h2></div>
         <div id="historyBody"></div>
+        <input type="file" id="receiptCamera" accept="image/*" capture="environment" hidden onchange="receiptPicked(this)">
+        <input type="file" id="receiptGallery" accept="image/*" hidden onchange="receiptPicked(this)">
     </section>
 
     <!-- Lista zakupów -->
@@ -3541,7 +3556,7 @@ function renderHistory() {
     if (currentView() !== 'history' || histEdit) return; // otwartej edycji nie nadpisujemy
     document.getElementById('historyTitle').textContent = 'Historia zakupów';
     const open = new Set([...document.querySelectorAll('#historyBody .hr-items[open]')].map(el => el.dataset.d));
-    const addBtn = '<button type="button" class="btn btn-soft" onclick="editHistory(null)">+ Dodaj zakupy ręcznie</button>';
+    const addBtn = `${scanButtonsHtml()}<button type="button" class="btn btn-soft" onclick="editHistory(null)">+ Dodaj zakupy ręcznie</button>`;
     const body = document.getElementById('historyBody');
     const amount = h => h.paid || h.est || 0;
     if (!history.length) {
@@ -3602,6 +3617,7 @@ function editHistory(d) {
 }
 
 function closeHistEdit() {
+    if (scanning) scanning.abort();
     histEdit = null;
     renderHistory();
     window.scrollTo(0, 0);
@@ -3612,8 +3628,9 @@ function renderHistEdit() {
     document.getElementById('historyTitle').textContent = e.d ? `Zakupy: ${new Date(e.d).toLocaleDateString('pl-PL', { weekday: 'short', day: 'numeric', month: 'long' })}` : 'Nowe zakupy';
     document.getElementById('historyBody').innerHTML = `<div class="he">
         ${e.d ? '' : `<label class="form-label">Data zakupów<input type="date" class="field" value="${e.date}" max="${new Date().toLocaleDateString('sv-SE')}" onchange="histEdit.date = this.value"></label>`}
+        ${scanButtonsHtml(e.items.length > 0)}
         <ul class="he-rows" id="heRows"></ul>
-        <div class="he-add">
+        <div class="he-add" id="heAdd">
             <input type="search" id="heSearch" class="field" style="width:100%" placeholder="Dodaj produkt…" aria-label="Dodaj produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest()">
             <ul class="suggest" id="heSuggest"></ul>
         </div>
@@ -3634,7 +3651,9 @@ function renderHistEdit() {
 function renderHeRows() {
     document.getElementById('heRows').innerHTML = histEdit.items.map((x, i) => `
         <li class="he-row">
-            <div class="he-name" style="--c:${categoryColor(x.c)}"><span>${escapeHtml(x.n)}</span><button type="button" class="tool del" aria-label="Usuń ${escapeHtml(x.n)}" onclick="histEdit.items.splice(${i}, 1); renderHeRows()">${ICON_X}</button></div>
+            <div class="he-name" style="--c:${categoryColor(x.c)}"><span>${escapeHtml(x.n)}</span><button type="button" class="tool del" aria-label="Usuń ${escapeHtml(x.n)}" onclick="histEdit.items.splice(${i}, 1); histEdit.pick = null; renderHeRows()">${ICON_X}</button></div>
+            ${x.src ? `<div class="he-src"><span>${escapeHtml(x.src)}${x.kg ? ` · ${String(x.kg).replace('.', ',')} kg` : ''}${x.warn ? ' · <span class="he-warn">sprawdź cenę</span>' : findItem(x.c, x.n) ? '' : ' · spoza bazy'}</span><button type="button" onclick="pickHeProduct(${i})">${histEdit.pick === i ? 'Anuluj' : 'Zmień'}</button></div>` : ''}
+            ${histEdit.pick === i ? `<div class="he-add"><input type="search" id="hePick" class="field" style="width:100%" placeholder="Co to za produkt?" aria-label="Wybierz produkt" autocomplete="off" autocorrect="off" spellcheck="false" oninput="renderHeSuggest('hePick')"><ul class="suggest" id="hePickSuggest"></ul></div>` : ''}
             <div class="he-nums">
                 <div class="stepper" role="group" aria-label="Ilość">
                     <button type="button" class="step" ${x.q <= 1 ? 'disabled' : ''} aria-label="Mniej" onclick="changeHeQty(${i}, -1)">${ICON_MINUS}</button>
@@ -3655,7 +3674,7 @@ function changeHeQty(i, d) {
 }
 
 function renderHeTotals() {
-    const sums = histEdit.items.map(x => (parsePrice(x.p) || 0) * x.q);
+    const sums = histEdit.items.map(x => (x.unit && x.p === x.p1 ? x.unit : parsePrice(x.p) || 0) * x.q);
     document.querySelectorAll('#heRows .he-sum').forEach((el, i) => { el.textContent = sums[i] ? fmtPLN(sums[i]) : '—'; });
     const total = sums.reduce((a, b) => a + b, 0), paid = parsePrice(histEdit.paid);
     document.getElementById('heTotal').textContent = fmtPLN(total);
@@ -3663,9 +3682,19 @@ function renderHeTotals() {
     document.getElementById('heDiff').textContent = !paid ? '' : diff === 0 ? 'Zgadza się z paragonem.' : diff > 0 ? `Na paragonie jest o ${fmtPLN(diff)} więcej.` : `Na paragonie jest o ${fmtPLN(-diff)} mniej.`;
 }
 
+// Wybór właściwego produktu dla pozycji odczytanej z paragonu
+function pickHeProduct(i) {
+    histEdit.pick = histEdit.pick === i ? null : i;
+    renderHeRows();
+    const input = document.getElementById('hePick');
+    if (input) input.focus();
+}
+
 let heOptions = [];
-function renderHeSuggest() {
-    const list = document.getElementById('heSuggest'), raw = document.getElementById('heSearch').value.trim(), q = foldText(raw);
+function renderHeSuggest(inputId = 'heSearch') {
+    const list = document.getElementById(inputId === 'hePick' ? 'hePickSuggest' : 'heSuggest'), raw = document.getElementById(inputId).value.trim(), q = foldText(raw);
+    const other = document.getElementById(inputId === 'hePick' ? 'heSuggest' : 'hePickSuggest');
+    if (other) { other.innerHTML = ''; other.classList.remove('visible'); }
     list.classList.toggle('visible', !!q);
     if (!q) { list.innerHTML = ''; return; }
     const pre = i => i.folded.startsWith(q) ? 0 : 1;
@@ -3674,11 +3703,19 @@ function renderHeSuggest() {
             <span class="sg-name">${highlight(i.name, q)}</span><span class="sg-cat" style="--c:${categoryColor(i.cat)}">${escapeHtml(shortCategory(i.cat))}</span></button></li>`).join('')
         + (heOptions.some(i => i.folded === q) ? '' : `<li class="sg-head">Spoza bazy: „${escapeHtml(raw)}”</li>
             <li class="sub-new"><select id="heNewCat" aria-label="Kategoria">${Object.keys(shoppingData).map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('')}</select>
-            <button type="button" class="btn btn-accent" onclick="addHeItem(document.getElementById('heNewCat').value, document.getElementById('heSearch').value.trim())">Dodaj</button></li>`);
+            <button type="button" class="btn btn-accent" onclick="addHeItem(document.getElementById('heNewCat').value, document.getElementById('${inputId}').value.trim())">Dodaj</button></li>`);
 }
 
 function addHeItem(c, n) {
     if (!c || !n) return;
+    if (document.getElementById('hePickSuggest')?.classList.contains('visible')) {
+        // Ta sama nazwa z paragonu może wystąpić kilka razy
+        const { src } = histEdit.items[histEdit.pick];
+        histEdit.items.forEach(x => { if (x.src === src) Object.assign(x, { c, n }); });
+        histEdit.pick = null;
+        renderHeRows();
+        return;
+    }
     const same = histEdit.items.find(x => sameItem(x, c, n));
     const p = priceText(priceOf(findItem(c, n)));
     if (same) same.q = Math.min(MAX_QTY, same.q + 1);
@@ -3690,10 +3727,11 @@ function addHeItem(c, n) {
 
 function saveHistEdit() {
     const e = histEdit, old = e.d ? history.find(h => h.d === e.d) : null;
-    const prices = e.items.map(x => parsePrice(x.p)), bad = prices.findIndex(Number.isNaN), paid = parsePrice(e.paid);
+    // Przy kilku sztukach z promocją cena za sztukę bywa ułamkiem grosza, więc nietknięta cena z paragonu zostaje dokładna
+    const prices = e.items.map(x => x.unit && x.p === x.p1 ? x.unit : parsePrice(x.p)), bad = prices.findIndex(Number.isNaN), paid = parsePrice(e.paid);
     if (bad !== -1) {
         alert(`Cena produktu „${e.items[bad].n}” powinna być liczbą, np. 4,99.`);
-        document.querySelectorAll('#heRows input')[bad].focus();
+        document.querySelectorAll('#heRows .price-field input')[bad].focus();
         return;
     }
     if (Number.isNaN(paid)) { alert('Kwota z paragonu powinna być liczbą, np. 312,40.'); document.getElementById('hePaid').focus(); return; }
@@ -3719,18 +3757,23 @@ function saveHistEdit() {
         // Dopisany produkt przestaje być „niekupiony”
         const miss = ((old && old.miss) || []).filter(n => !e.items.some(x => x.n.toLowerCase() === n.toLowerCase()));
         const missed = old ? Math.max(0, old.of - old.n - ((old.miss || []).length - miss.length)) : 0;
-        Object.assign(entry, { items, n: e.items.length, of: e.items.length + missed, est: Math.round(est * 100) / 100, miss });
+        const n = new Set(e.items.map(x => `${x.c}␟${x.n.toLowerCase()}`)).size;
+        Object.assign(entry, { items, n, of: n + missed, est: Math.round(est * 100) / 100, miss });
         if (entry.subs) entry.subs = entry.subs.filter(sb => e.items.some(x => x.n === sb.n));
     }
     if (paid) entry.paid = paid; else delete entry.paid;
 
     if (e.upd) e.items.forEach((x, i) => {
         const item = x.p !== x.p0 && prices[i] ? findItem(x.c, x.n) : null;
-        if (item) item.price = prices[i];
+        const price = x.src && x.p === x.p1 ? receiptBasePrice(x) : prices[i];
+        if (item && price) item.price = price;
     });
+    e.items.forEach(x => { if (x.src) learnReceiptName(x); });
+    const counted = new Set();
     if (!old) e.items.forEach(x => {
         const item = findItem(x.c, x.n), day = d.slice(0, 10);
-        if (!item) return;
+        if (!item || counted.has(item)) return;
+        counted.add(item);
         bumpBought(item, 1);
         if (!item.last || item.last < day) item.last = day;
     });
@@ -3740,6 +3783,185 @@ function saveHistEdit() {
     render();
     window.scrollTo(0, 0);
     showToast('✓ Zapisano zakupy');
+}
+
+// ===== Skanowanie paragonu =====
+// Telefon zmniejsza zdjęcie i wysyła je do odczytu; nic nie trafia do historii bez „Zapisz”.
+// Pozycja z paragonu w histEdit.items ma dodatkowo: src (nazwa z paragonu), kg (gdy na wagę), unit (dokładna cena za sztukę po opuście),
+// p1 (tekst ceny po odczycie), reg (zwykła cena bez opustu). item.rc = nazwy z paragonów zapamiętane przy produkcie.
+const RECEIPT_SIDE = 2400;
+let scanning = null; // AbortController trwającego odczytu
+
+const scanButtonsHtml = again => `<div class="he-scan">
+    <button type="button" class="btn ${again ? 'btn-soft' : 'btn-accent'}" onclick="document.getElementById('receiptCamera').click()">${again ? 'Skanuj paragon jeszcze raz' : 'Skanuj paragon'}</button>
+    <button type="button" class="link-btn" onclick="document.getElementById('receiptGallery').click()">Wybierz zdjęcie z galerii</button></div>`;
+
+const receiptKey = s => foldText(s).replace(/[^a-z0-9]/g, '');
+
+// Odczyt tej samej nazwy potrafi się różnić o literę lub dwie
+function similarKeys(a, b) {
+    if (a === b) return true;
+    const max = Math.floor(Math.min(a.length, b.length) * 0.15);
+    // Inna liczba w nazwie to zwykle inna wielkość opakowania albo inny towar
+    if (Math.abs(a.length - b.length) > max || a.replace(/\D/g, '') !== b.replace(/\D/g, '')) return false;
+    let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
+    for (let i = 1; i <= a.length; i++) {
+        const row = [i];
+        for (let j = 1; j <= b.length; j++) row[j] = Math.min(prev[j] + 1, row[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+        prev = row;
+    }
+    return prev[b.length] <= max;
+}
+
+function knownReceiptName(src) {
+    const key = receiptKey(src);
+    let near = null;
+    for (const [c, list] of Object.entries(shoppingData)) for (const item of list) for (const rc of item.rc || []) {
+        if (rc === key) return { c, n: item.name };
+        if (!near && similarKeys(rc, key)) near = { c, n: item.name };
+    }
+    return near;
+}
+
+function learnReceiptName(x) {
+    const item = findItem(x.c, x.n), key = receiptKey(x.src);
+    if (!item || !key) return;
+    // Poprawione dopasowanie: nazwa należy tylko do jednego produktu
+    Object.values(shoppingData).flat().forEach(i => {
+        if (i === item || !i.rc || !i.rc.some(rc => similarKeys(rc, key))) return;
+        i.rc = i.rc.filter(rc => !similarKeys(rc, key));
+        if (!i.rc.length) delete i.rc;
+    });
+    if (!(item.rc || []).includes(key)) item.rc = [...(item.rc || []), key].slice(-6);
+}
+
+// Cena do bazy: zwykła, bez promocji. Towar na wagę liczymy tylko dla mięsa i ryb (cena opakowania);
+// przy warzywach i owocach baza ma cenę za sztukę, a paragon za całą torebkę.
+function receiptBasePrice(x) {
+    if (!x.kg) return x.reg;
+    if (!/mięso|ryb/i.test(x.c)) return null;
+    const same = histEdit.items.filter(y => y.kg && y.reg && sameItem(y, x.c, x.n));
+    return Math.round(same.reduce((a, y) => a + y.reg, 0) / same.length * 100) / 100;
+}
+
+function loadPhoto(file) {
+    return new Promise((resolve, reject) => {
+        const img = new Image(), url = URL.createObjectURL(file);
+        img.onload = () => {
+            const k = Math.min(1, RECEIPT_SIDE / Math.max(img.naturalWidth, img.naturalHeight));
+            const canvas = document.createElement('canvas');
+            canvas.width = Math.round(img.naturalWidth * k);
+            canvas.height = Math.round(img.naturalHeight * k);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            URL.revokeObjectURL(url);
+            resolve(canvas.toDataURL('image/jpeg', 0.8));
+        };
+        img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('photo')); };
+        img.src = url;
+    });
+}
+
+const jsonIn = (text, open, close) => JSON.parse(text.slice(text.indexOf(open), text.lastIndexOf(close) + 1));
+const receiptNum = v => { const n = Math.abs(Number(String(v ?? '').replace(/\s/g, '').replace(',', '.'))); return Number.isFinite(n) ? n : 0; };
+
+async function readReceipt(photo, signal, onCount) {
+    const res = await fetch(`${API_URL}/receipt?doc=${DOC}`, { method: 'POST', cache: 'no-store', headers: { 'X-Family-Code': familyCode(), 'Content-Type': 'text/plain' }, body: photo, signal });
+    if (!res.ok) throw Object.assign(new Error('receipt'), { status: res.status });
+    const reader = res.body.getReader(), dec = new TextDecoder();
+    let buf = '', text = '';
+    for (;;) {
+        const { done, value } = await reader.read();
+        buf += done ? '\n' : dec.decode(value, { stream: true });
+        const lines = buf.split('\n');
+        buf = lines.pop();
+        for (const line of lines) {
+            if (!line.startsWith('data: {')) continue;
+            const o = JSON.parse(line.slice(6));
+            text += (o.choices ? o.choices[0]?.delta?.content : o.response) ?? '';
+        }
+        onCount((text.match(/"name"/g) || []).length);
+        if (done) break;
+    }
+    return jsonIn(text, '{', '}');
+}
+
+async function matchReceiptNames(names, signal) {
+    const products = allItems();
+    const { text } = await api('/receipt/names', { method: 'POST', signal, body: JSON.stringify({ names, products: products.map(p => p.name), categories: Object.keys(shoppingData) }) });
+    const out = new Map();
+    jsonIn(text, '[', ']').forEach(o => {
+        const p = products[o.p], c = Object.keys(shoppingData)[o.k];
+        if (names[o.i] === undefined) return;
+        if (p) out.set(names[o.i], { c: p.cat, n: p.name });
+        else if (c && o.n) out.set(names[o.i], { c, n: String(o.n).slice(0, 60) });
+    });
+    return out;
+}
+
+function receiptRow(it) {
+    const qty = receiptNum(it.qty) || 1, price = receiptNum(it.price), total = receiptNum(it.total), net = Math.max(0, total - receiptNum(it.discount));
+    const kg = Number.isInteger(qty) ? 0 : qty, q = kg ? 1 : Math.min(MAX_QTY, qty);
+    const unit = Math.round(net / q * 10000) / 10000, p = priceText(Math.round(unit * 100) / 100);
+    return { src: String(it.name || '?').slice(0, 60), q, kg, unit, p, p1: p, p0: '', real: true, reg: kg ? total : price, warn: !total || Math.abs(qty * price - total) > 0.02 };
+}
+
+async function receiptPicked(input) {
+    const file = input.files[0];
+    input.value = '';
+    if (!file) return;
+    if (histEdit && histEdit.items.length && !confirm('Zastąpić produkty w koszyku pozycjami z paragonu?')) return;
+    if (!histEdit) {
+        const last = history[history.length - 1], today = new Date().toDateString();
+        const join = last && !(last.items && Object.values(last.items).flat().some(r => r[3])) && new Date(last.d).toDateString() === today
+            && confirm(`Dopisać paragon do dzisiejszych zakupów z ${fmtClock(last.d)}?\n\n„Anuluj” utworzy nowy wpis.`);
+        editHistory(join ? last.d : null);
+    }
+    const e = histEdit;
+    let lock = null;
+    const ctl = scanning = new AbortController();
+    document.getElementById('historyBody').innerHTML = `<div class="scan-wait" role="status"><div class="scan-spin"></div><b id="scanText">Przygotowuję zdjęcie…</b><span>To potrwa około minuty. Nie wygaszaj ekranu.</span><button type="button" class="btn btn-ghost" onclick="closeHistEdit()">Anuluj</button></div>`;
+    const say = t => { const el = document.getElementById('scanText'); if (el && histEdit === e) el.textContent = t; };
+    try {
+        lock = await navigator.wakeLock?.request('screen').catch(() => null);
+        const photo = await loadPhoto(file);
+        const limit = setTimeout(() => ctl.abort(), 180000);
+        ctl.signal.addEventListener('abort', () => clearTimeout(limit));
+        say('Czytam paragon…');
+        const data = await readReceipt(photo, ctl.signal, n => { if (n) say(`Odczytane pozycje: ${n}`); });
+        const rows = (Array.isArray(data.items) ? data.items : []).map(receiptRow);
+        if (!rows.length) throw new Error('empty');
+        if (histEdit !== e) return; // w międzyczasie anulowano
+        const unknown = [];
+        rows.forEach(x => {
+            const known = knownReceiptName(x.src);
+            if (known) Object.assign(x, known); else if (!unknown.includes(x.src)) unknown.push(x.src);
+        });
+        if (unknown.length) {
+            say('Dopasowuję do Waszych produktów…');
+            const found = await matchReceiptNames(unknown, ctl.signal).catch(() => new Map());
+            if (!found.size && histEdit === e) showToast('Nie udało się dopasować nazw. Wybierz produkty przyciskiem „Zmień”.');
+            rows.forEach(x => { if (!x.n) Object.assign(x, found.get(x.src) || { c: Object.keys(shoppingData)[0], n: x.src }); });
+        }
+        if (histEdit !== e) return;
+        e.items = rows;
+        e.pick = null;
+        const sum = receiptNum(data.sum);
+        if (sum) e.paid = priceText(sum);
+        const day = String(data.date || ''), age = (Date.now() - new Date(day + 'T12:00:00')) / 864e5;
+        if (!e.d && /^\d{4}-\d{2}-\d{2}$/.test(day) && age > -1 && age < 90) e.date = day;
+        renderHistEdit();
+        window.scrollTo(0, 0);
+    } catch (err) {
+        if (histEdit !== e) return;
+        renderHistEdit();
+        alert(err.status === 429 ? 'Dzisiejszy darmowy limit skanowania się skończył. Spróbuj jutro albo wpisz produkty ręcznie.'
+            : err.message === 'photo' ? 'Nie udało się otworzyć tego zdjęcia.'
+            : 'Nie udało się odczytać paragonu. Spróbuj jeszcze raz, najlepiej z wyraźnym zdjęciem całego paragonu.');
+    } finally {
+        ctl.abort(); // zwalnia też limit czasu
+        if (scanning === ctl) scanning = null;
+        lock?.release().catch(() => {});
+    }
 }
 
 function deleteHistory() {

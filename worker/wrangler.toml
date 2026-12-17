@@ -6,6 +6,10 @@ compatibility_date = "2025-11-01"
 [triggers]
 crons = ["15 3 * * *"]
 
+# Odczyt paragonów (Workers AI, darmowe 10 000 neuronów na dobę; jeden paragon to ok. 600–900)
+[ai]
+binding = "AI"
+
 [[durable_objects.bindings]]
 name = "STORE"
 class_name = "Store"
